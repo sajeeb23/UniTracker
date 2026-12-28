@@ -1,0 +1,14 @@
+[project]
+name = "unitracker-backend"
+version = "0.1.0"
+description = "UniTracker 40/60 multi-user academic command center API and worker"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

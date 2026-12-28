@@ -1,0 +1,22 @@
+{
+  "name": "unitracker-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "apps/web",
+    "apps/mobile"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace @unitracker/web run dev",
+    "build:web": "npm --workspace @unitracker/web run build",
+    "dev:mobile": "npm --workspace @unitracker/mobile run start",
+    "typecheck:shared": "npm --workspace @unitracker/shared run typecheck",
+    "typecheck:web": "npm --workspace @unitracker/web run typecheck",
+    "typecheck:mobile": "npm --workspace @unitracker/mobile run typecheck",
+    "typecheck": "npm run typecheck:shared && npm run typecheck:web && npm run typecheck:mobile"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

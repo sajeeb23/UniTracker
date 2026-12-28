@@ -1,0 +1,11 @@
+{
+  "name": "UniTracker — Academic Command Center",
+  "short_name": "UniTracker",
+  "description": "Zero-miss 40/60 university command center for weekend & evening batches",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090D16",
+  "theme_color": "#0F172A",
+  "orientation": "portrait-primary",
+  "icons": []
+}
