@@ -4,8 +4,8 @@
   "description": "Zero-miss 40/60 university command center for weekend & evening batches",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090D16",
-  "theme_color": "#0F172A",
+  "background_color": "#F5F9FF",
+  "theme_color": "#2563EB",
   "orientation": "portrait-primary",
   "icons": []
 }

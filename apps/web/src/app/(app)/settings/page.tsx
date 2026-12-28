@@ -66,8 +66,8 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">Settings &amp; Escalation Engine</h1>
-        <p className="text-xs text-slate-400">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Settings &amp; Escalation Engine</h1>
+        <p className="text-xs text-slate-500">
           Student ID: {user?.student_id} · {user?.programme} · Timezone: {user?.timezone}
         </p>
       </div>
@@ -75,8 +75,8 @@ export default function SettingsPage() {
       <div className="card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-white">Web Push &amp; Device Alerts</h2>
-            <p className="text-xs text-slate-400">
+            <h2 className="text-sm font-bold text-slate-900">Web Push &amp; Device Alerts</h2>
+            <p className="text-xs text-slate-500">
               Enable browser push alongside your Android app for redundant zero-miss delivery.
             </p>
           </div>
@@ -89,32 +89,32 @@ export default function SettingsPage() {
             </button>
           </div>
         </div>
-        {pushStatus && <p className="rounded-lg bg-slate-950/70 px-3 py-2 text-xs text-indigo-300">{pushStatus}</p>}
+        {pushStatus && <p className="rounded-lg bg-white px-3 py-2 text-xs text-blue-700">{pushStatus}</p>}
       </div>
 
       <div className="card p-5">
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-300">
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-700">
           Escalation State Machine Rules
         </h2>
         <div className="space-y-2">
           {rules.map((r) => (
             <div
               key={r.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-950/60 px-4 py-3 text-xs"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-xs"
             >
               <div>
-                <p className="font-semibold text-white">{r.stage}</p>
-                <p className="text-slate-400">
+                <p className="font-semibold text-slate-900">{r.stage}</p>
+                <p className="text-slate-500">
                   {r.entity_type} · offset {r.offset_minutes}m · priority {r.priority}
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 {r.max_snoozes > 0 && (
-                  <span className="rounded bg-amber-500/20 px-2 py-0.5 text-amber-300">
+                  <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-700">
                     Snooze {r.snooze_duration_min}m (Max {r.max_snoozes})
                   </span>
                 )}
-                <span className={`rounded px-2 py-0.5 ${r.is_enabled ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-800 text-slate-400"}`}>
+                <span className={`rounded px-2 py-0.5 ${r.is_enabled ? "bg-emerald-100 text-emerald-700" : "bg-blue-50 text-slate-500"}`}>
                   {r.is_enabled ? "ENABLED" : "OFF"}
                 </span>
               </div>

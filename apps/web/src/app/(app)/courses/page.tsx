@@ -101,8 +101,8 @@ export default function CoursesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">Semester Planner &amp; Recovery Lane</h1>
-        <p className="text-xs text-slate-400">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Semester Planner &amp; Recovery Lane</h1>
+        <p className="text-xs text-slate-500">
           Keep active semester 4.00 pacing clean and track Supples / Lab Retakes separately.
         </p>
       </div>
@@ -110,7 +110,7 @@ export default function CoursesPage() {
       {/* Create Semester + Add Course Forms */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="card p-5">
-          <h2 className="mb-3 text-sm font-bold text-white">1. New Semester</h2>
+          <h2 className="mb-3 text-sm font-bold text-slate-900">1. New Semester</h2>
           <div className="space-y-3">
             <input
               className="input"
@@ -138,7 +138,7 @@ export default function CoursesPage() {
             {semesters.map((s) => (
               <span
                 key={s.id}
-                className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200"
+                className="rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-medium text-slate-800"
               >
                 {s.label} {s.target_gpa ? `· ${Number(s.target_gpa).toFixed(2)}` : ""}
               </span>
@@ -147,7 +147,7 @@ export default function CoursesPage() {
         </div>
 
         <div className="card p-5 lg:col-span-2">
-          <h2 className="mb-3 text-sm font-bold text-white">2. Add Course (40/60)</h2>
+          <h2 className="mb-3 text-sm font-bold text-slate-900">2. Add Course (40/60)</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <select
               className="input"
@@ -218,7 +218,7 @@ export default function CoursesPage() {
 
       {/* Active Courses */}
       <section>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-300">
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-700">
           Active Semester Courses ({activeCourses.length})
         </h2>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -229,15 +229,15 @@ export default function CoursesPage() {
       </section>
 
       {/* Recovery Lane */}
-      <section className="card border-amber-500/30 p-5">
+      <section className="card border-amber-200 p-5">
         <div className="mb-4 flex items-center gap-2">
-          <RotateCcw className="h-4 w-4 text-amber-400" />
-          <h2 className="text-sm font-bold uppercase tracking-wider text-amber-300">
+          <RotateCcw className="h-4 w-4 text-amber-600" />
+          <h2 className="text-sm font-bold uppercase tracking-wider text-amber-700">
             Recovery Lane — Supple / Lab Retake Queue ({recoveryCourses.length})
           </h2>
         </div>
         {recoveryCourses.length === 0 ? (
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             No supple or retake courses queued. Add a course with type Supple or Retake to track clearance separately.
           </p>
         ) : (
@@ -245,16 +245,16 @@ export default function CoursesPage() {
             {recoveryCourses.map((c) => (
               <div
                 key={c.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-slate-950/60 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white px-4 py-3"
               >
                 <div>
-                  <span className="text-xs font-bold uppercase text-amber-400">
+                  <span className="text-xs font-bold uppercase text-amber-600">
                     {c.code} · {c.type} · {c.credit_hours} CH
                   </span>
-                  <p className="text-sm font-semibold text-white">{c.title}</p>
+                  <p className="text-sm font-semibold text-slate-900">{c.title}</p>
                 </div>
                 {c.is_cleared ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Cleared
                   </span>
                 ) : (

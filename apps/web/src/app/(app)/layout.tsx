@@ -17,7 +17,7 @@ export default function ProtectedAppLayout({ children }: { children: React.React
 
   if (loading || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#090D16] text-sm text-slate-400">
+      <div className="flex min-h-screen items-center justify-center bg-blue-50 text-sm text-slate-500">
         Loading command center...
       </div>
     );

@@ -103,22 +103,22 @@ export default function RoutinePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">Routine &amp; Canonical Meet Links</h1>
-        <p className="text-xs text-slate-400">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Routine &amp; Canonical Meet Links</h1>
+        <p className="text-xs text-slate-500">
           Weekend physical labs &amp; evening online lectures with verified primary + backup Meet links.
         </p>
       </div>
 
       {/* End-of-Slot Attendance Gate */}
       {pendingAtt.length > 0 && (
-        <div className="card border-amber-500/40 bg-amber-950/20 p-5">
-          <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-amber-300">
+        <div className="card border-amber-200 bg-amber-50 p-5">
+          <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-amber-700">
             Attendance Gate — Pending Confirmation
           </h2>
           <div className="space-y-2">
             {pendingAtt.map((p) => (
-              <div key={p.log_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-950/70 px-4 py-3">
-                <span className="text-sm text-white">
+              <div key={p.log_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-4 py-3">
+                <span className="text-sm text-slate-900">
                   <strong>{p.course_code}</strong> · {p.class_date} ({p.start_time}–{p.end_time})
                 </span>
                 <div className="flex gap-2">
@@ -150,7 +150,7 @@ export default function RoutinePage() {
 
       {/* Add Slot Form */}
       <div className="card p-5">
-        <h2 className="mb-3 text-sm font-bold text-white">Add Recurring Class / Lab Slot</h2>
+        <h2 className="mb-3 text-sm font-bold text-slate-900">Add Recurring Class / Lab Slot</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <select
             className="input"
@@ -229,19 +229,19 @@ export default function RoutinePage() {
           <div key={slot.id} className="card flex flex-wrap items-center justify-between gap-4 p-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-indigo-500/20 px-2 py-0.5 text-xs font-bold text-indigo-300">
+                <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-700">
                   {DAY_LABELS[slot.day_of_week]} · {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}
                 </span>
-                <span className={`rounded px-2 py-0.5 text-xs font-medium ${slot.is_lab ? "bg-emerald-500/15 text-emerald-300" : "bg-sky-500/15 text-sky-300"}`}>
+                <span className={`rounded px-2 py-0.5 text-xs font-medium ${slot.is_lab ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}`}>
                   {slot.is_lab ? "Lab" : "Theory"} ({slot.delivery_mode})
                 </span>
                 {slot.verified_at && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700">
                     <CheckCircle2 className="h-3 w-3" /> Verified {new Date(slot.verified_at).toLocaleDateString()}
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 text-sm font-semibold text-white">
+              <p className="mt-1.5 text-sm font-semibold text-slate-900">
                 {slot.course_code} · {slot.course_title}
               </p>
             </div>

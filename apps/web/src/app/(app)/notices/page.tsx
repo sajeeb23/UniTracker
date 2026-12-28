@@ -89,8 +89,8 @@ export default function NoticesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Notice Inbox &amp; Classroom Sync</h1>
-          <p className="text-xs text-slate-400">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Notice Inbox &amp; Classroom Sync</h1>
+          <p className="text-xs text-slate-500">
             Paste messy WhatsApp / Messenger / verbal notices. Items land in Needs Confirmation before arming alerts.
           </p>
         </div>
@@ -103,8 +103,8 @@ export default function NoticesPage() {
       <div
         className={`rounded-xl border px-4 py-3 text-xs ${
           classroom?.connected
-            ? "border-emerald-500/30 bg-emerald-950/20 text-emerald-200"
-            : "border-slate-700 bg-slate-900/70 text-slate-300"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+            : "border-blue-100 bg-white text-slate-700"
         }`}
       >
         <strong>Google Classroom:</strong>{" "}
@@ -112,13 +112,13 @@ export default function NoticesPage() {
           ? "Connected & syncing published coursework."
           : classroom?.last_error ||
             "Not linked (or Workspace restricted). Graceful fallback active — paste notices below anytime."}
-        {syncMessage && <p className="mt-1 font-medium text-indigo-300">{syncMessage}</p>}
+        {syncMessage && <p className="mt-1 font-medium text-blue-700">{syncMessage}</p>}
       </div>
 
       {/* Quick Capture Form */}
       <div className="card p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-white">Quick Capture (AI / Regex Notice Parser)</h2>
+          <h2 className="text-sm font-bold text-slate-900">Quick Capture (AI / Regex Notice Parser)</h2>
           <select
             className="input w-40 py-1.5 text-xs"
             value={sourceType}
@@ -151,43 +151,43 @@ export default function NoticesPage() {
 
       {/* Needs Confirmation Inbox */}
       <section className="space-y-3">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300">
+        <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700">
           Needs Confirmation ({notices.length})
         </h2>
         {notices.length === 0 ? (
-          <div className="card p-6 text-center text-sm text-slate-400">Inbox clear — no unverified notices.</div>
+          <div className="card p-6 text-center text-sm text-slate-500">Inbox clear — no unverified notices.</div>
         ) : (
           notices.map((n) => (
             <div key={n.id} className="card p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                    <span className="rounded bg-sky-500/20 px-2 py-0.5 font-semibold uppercase text-sky-300">
+                    <span className="rounded bg-blue-100 px-2 py-0.5 font-semibold uppercase text-blue-700">
                       {n.source_type}
                     </span>
-                    <span className="rounded bg-amber-500/20 px-2 py-0.5 font-semibold text-amber-300">
+                    <span className="rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-700">
                       {n.verification_status}
                     </span>
                     {n.parser_confidence !== null && (
-                      <span className="text-slate-400">Confidence: {Math.round(n.parser_confidence * 100)}%</span>
+                      <span className="text-slate-500">Confidence: {Math.round(n.parser_confidence * 100)}%</span>
                     )}
                   </div>
-                  <p className="text-sm text-slate-200">{n.raw_text}</p>
-                  <div className="flex flex-wrap gap-2 text-xs text-slate-300">
+                  <p className="text-sm text-slate-800">{n.raw_text}</p>
+                  <div className="flex flex-wrap gap-2 text-xs text-slate-700">
                     {n.parsed_json.course && (
-                      <span className="rounded bg-slate-800 px-2 py-0.5">Course: {n.parsed_json.course}</span>
+                      <span className="rounded bg-blue-50 px-2 py-0.5">Course: {n.parsed_json.course}</span>
                     )}
                     {n.parsed_json.type && (
-                      <span className="rounded bg-slate-800 px-2 py-0.5">Type: {n.parsed_json.type}</span>
+                      <span className="rounded bg-blue-50 px-2 py-0.5">Type: {n.parsed_json.type}</span>
                     )}
                     {n.parsed_json.date && (
-                      <span className="rounded bg-slate-800 px-2 py-0.5">Date: {n.parsed_json.date}</span>
+                      <span className="rounded bg-blue-50 px-2 py-0.5">Date: {n.parsed_json.date}</span>
                     )}
                     {n.parsed_json.time && (
-                      <span className="rounded bg-slate-800 px-2 py-0.5">Time: {n.parsed_json.time}</span>
+                      <span className="rounded bg-blue-50 px-2 py-0.5">Time: {n.parsed_json.time}</span>
                     )}
                     {n.parsed_json.marks != null && (
-                      <span className="rounded bg-slate-800 px-2 py-0.5">Marks: {n.parsed_json.marks}</span>
+                      <span className="rounded bg-blue-50 px-2 py-0.5">Marks: {n.parsed_json.marks}</span>
                     )}
                   </div>
                 </div>

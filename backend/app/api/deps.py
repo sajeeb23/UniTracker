@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db, set_tenant_context
 from app.core.security import decode_access_token
+from app.models.enums import UserRole
 from app.models.models import User
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -44,3 +45,9 @@ async def get_current_user(
     # Enforce PostgreSQL Row-Level Security for the rest of this request transaction
     await set_tenant_context(db, user.id)
     return user
+
+
+async def require_admin(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role != UserRole.admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access only")
+    return current_user

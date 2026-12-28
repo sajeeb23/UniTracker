@@ -99,37 +99,37 @@ export default function CourseDetailPage() {
     },
   });
 
-  if (!course) return <div className="py-12 text-center text-sm text-slate-400">Loading course...</div>;
+  if (!course) return <div className="py-12 text-center text-sm text-slate-500">Loading course...</div>;
   const m = course.metrics;
 
   return (
     <div className="space-y-6">
       <div className="card p-6">
-        <p className="text-xs font-bold uppercase tracking-wider text-indigo-400">
+        <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
           {course.code} · {course.credit_hours} CH · {m.traffic_light.toUpperCase()}
         </p>
-        <h1 className="mt-1 text-2xl font-bold text-white">{course.title}</h1>
+        <h1 className="mt-1 text-2xl font-bold text-slate-900">{course.title}</h1>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl bg-slate-950/70 p-3">
-            <p className="text-[11px] text-slate-400">Earned / {m.ca_weight}</p>
-            <p className="text-xl font-bold text-white">{m.earned_ca.toFixed(1)}</p>
+          <div className="rounded-xl bg-white p-3">
+            <p className="text-[11px] text-slate-500">Earned / {m.ca_weight}</p>
+            <p className="text-xl font-bold text-slate-900">{m.earned_ca.toFixed(1)}</p>
           </div>
-          <div className="rounded-xl bg-slate-950/70 p-3">
-            <p className="text-[11px] text-slate-400">vs {m.target_ca_score} Target</p>
-            <p className={`text-xl font-bold ${m.buffer_vs_target >= 0 ? "text-emerald-300" : "text-amber-300"}`}>
+          <div className="rounded-xl bg-white p-3">
+            <p className="text-[11px] text-slate-500">vs {m.target_ca_score} Target</p>
+            <p className={`text-xl font-bold ${m.buffer_vs_target >= 0 ? "text-emerald-700" : "text-amber-700"}`}>
               {m.buffer_vs_target >= 0 ? "+" : ""}
               {m.buffer_vs_target.toFixed(1)}
             </p>
           </div>
-          <div className="rounded-xl bg-slate-950/70 p-3">
-            <p className="text-[11px] text-slate-400">Final Floor (A+ / 80)</p>
-            <p className="text-xl font-bold text-white">
+          <div className="rounded-xl bg-white p-3">
+            <p className="text-[11px] text-slate-500">Final Floor (A+ / 80)</p>
+            <p className="text-xl font-bold text-slate-900">
               {m.final_floor_a_plus.projected_needed.toFixed(1)} / {m.final_weight}
             </p>
           </div>
-          <div className="rounded-xl bg-slate-950/70 p-3">
-            <p className="text-[11px] text-slate-400">Safe Skips Left</p>
-            <p className={`text-xl font-bold ${m.attendance.safe_skips_remaining <= 0 ? "text-rose-400" : "text-emerald-300"}`}>
+          <div className="rounded-xl bg-white p-3">
+            <p className="text-[11px] text-slate-500">Safe Skips Left</p>
+            <p className={`text-xl font-bold ${m.attendance.safe_skips_remaining <= 0 ? "text-rose-600" : "text-emerald-700"}`}>
               {m.attendance.safe_skips_remaining}
             </p>
           </div>
@@ -138,7 +138,7 @@ export default function CourseDetailPage() {
 
       {/* Add Assessment */}
       <div className="card p-5">
-        <h2 className="mb-3 text-sm font-bold text-white">Add CT / Quiz / Assignment / Lab / Final</h2>
+        <h2 className="mb-3 text-sm font-bold text-slate-900">Add CT / Quiz / Assignment / Lab / Final</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
           <select
             className="input"
@@ -205,11 +205,11 @@ export default function CourseDetailPage() {
             <div key={a.id} className="card p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="rounded bg-indigo-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-300">
+                  <span className="rounded bg-blue-100 px-2 py-0.5 text-[10px] font-bold uppercase text-blue-700">
                     {a.category}
                   </span>
-                  <span className="ml-2 text-sm font-semibold text-white">{a.title}</span>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <span className="ml-2 text-sm font-semibold text-slate-900">{a.title}</span>
+                  <p className="mt-1 text-xs text-slate-500">
                     Weight: {a.weight} · Status: {a.status}
                     {a.raw_score !== null ? ` · Score: ${a.raw_score}/${a.max_score}` : ""}
                     {a.due_at ? ` · Due: ${new Date(a.due_at).toLocaleString()}` : ""}
@@ -230,16 +230,16 @@ export default function CourseDetailPage() {
               </div>
 
               {lostMarks && (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-800 pt-3">
-                  <span className="mr-1 text-[11px] text-slate-400">Post-mortem:</span>
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-blue-100 pt-3">
+                  <span className="mr-1 text-[11px] text-slate-500">Post-mortem:</span>
                   {(Object.keys(POST_MORTEM_LABELS) as PostMortemTag[]).map((tag) => (
                     <button
                       key={tag}
                       onClick={() => updateTag.mutate({ aid: a.id, tag })}
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
                         a.post_mortem_tag === tag
-                          ? "bg-amber-500/25 text-amber-300 ring-1 ring-amber-500/50"
-                          : "bg-slate-800 text-slate-400 hover:text-slate-200"
+                          ? "bg-amber-100 text-amber-700 ring-1 ring-amber-200"
+                          : "bg-blue-50 text-slate-500 hover:text-slate-800"
                       }`}
                     >
                       {POST_MORTEM_LABELS[tag]}
