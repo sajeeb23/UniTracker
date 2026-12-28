@@ -5,10 +5,10 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        canvas: "#090D16",
-        surface: "#111827",
-        panel: "#172033",
-        borderSubtle: "#253047",
+        canvas: "#F5F9FF",
+        surface: "#FFFFFF",
+        panel: "#EFF6FF",
+        borderSubtle: "#DBEAFE",
       },
     },
   },

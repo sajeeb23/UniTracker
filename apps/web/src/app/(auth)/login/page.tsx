@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import type { TokenBundle } from "@unitracker/shared";
 import { api } from "@/lib/api";
+import { disableDemoMode } from "@/lib/demo";
 import { useAuth } from "@/app/providers";
 
 export default function LoginPage() {
@@ -20,6 +21,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     setBusy(true);
+    disableDemoMode();
     try {
       const bundle = await api.post<TokenBundle>("/auth/login", {
         email,
@@ -36,21 +38,21 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#090D16] px-4">
+    <div className="flex min-h-screen items-center justify-center bg-blue-50 px-4">
       <div className="card w-full max-w-md p-8">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-400">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
             <ShieldAlert className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-white">UniTracker</h1>
-            <p className="text-xs text-slate-400">40/60 Academic Command Center</p>
+            <h1 className="text-xl font-bold text-slate-900">UniTracker</h1>
+            <p className="text-xs text-slate-500">40/60 Academic Command Center</p>
           </div>
         </div>
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">Email</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">Email</label>
             <input
               type="email"
               className="input"
@@ -61,7 +63,7 @@ export default function LoginPage() {
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">Password</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">Password</label>
             <input
               type="password"
               className="input"
@@ -71,7 +73,7 @@ export default function LoginPage() {
               placeholder="••••••••"
             />
           </div>
-          {error && <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-xs text-rose-300">{error}</p>}
+          {error && <p className="rounded-lg bg-rose-100 px-3 py-2 text-xs text-rose-700">{error}</p>}
           <button type="submit" disabled={busy} className="btn-primary w-full">
             {busy ? "Signing in..." : "Sign In"}
           </button>
@@ -83,15 +85,20 @@ export default function LoginPage() {
             await startDemo();
             router.replace("/");
           }}
-          className="btn-secondary mt-3 w-full border-amber-500/40 text-amber-200 hover:bg-amber-950/40"
+          className="btn-secondary mt-3 w-full border-amber-200 text-amber-800 hover:bg-amber-50"
         >
           Try Demo Mode (No Backend Needed)
         </button>
 
-        <p className="mt-5 text-center text-xs text-slate-400">
+        <p className="mt-5 text-center text-xs text-slate-500">
           New student?{" "}
-          <Link href="/register" className="font-semibold text-indigo-400 hover:underline">
+          <Link href="/register" className="font-semibold text-blue-600 hover:underline">
             Create an isolated account
+          </Link>
+        </p>
+        <p className="mt-2 text-center text-xs text-slate-500">
+          <Link href="/admin/login" className="hover:underline">
+            Admin login
           </Link>
         </p>
       </div>

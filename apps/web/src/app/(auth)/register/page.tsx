@@ -43,21 +43,21 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#090D16] px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-blue-50 px-4 py-10">
       <div className="card w-full max-w-lg p-8">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-400">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
             <ShieldAlert className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-white">Create Student Profile</h1>
-            <p className="text-xs text-slate-400">Transcripts &amp; grades are strictly tenant-isolated</p>
+            <h1 className="text-xl font-bold text-slate-900">Create Student Profile</h1>
+            <p className="text-xs text-slate-500">Transcripts &amp; grades are strictly tenant-isolated</p>
           </div>
         </div>
 
         <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-medium text-slate-300">Full Name</label>
+            <label className="mb-1 block text-xs font-medium text-slate-700">Full Name</label>
             <input
               className="input"
               required
@@ -66,7 +66,7 @@ export default function RegisterPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">Student ID</label>
+            <label className="mb-1 block text-xs font-medium text-slate-700">Student ID</label>
             <input
               className="input"
               required
@@ -76,7 +76,7 @@ export default function RegisterPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">Timezone</label>
+            <label className="mb-1 block text-xs font-medium text-slate-700">Timezone</label>
             <input
               className="input"
               value={form.timezone}
@@ -84,7 +84,7 @@ export default function RegisterPage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-medium text-slate-300">Email</label>
+            <label className="mb-1 block text-xs font-medium text-slate-700">Email</label>
             <input
               type="email"
               className="input"
@@ -94,7 +94,7 @@ export default function RegisterPage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-medium text-slate-300">Password (min 8 chars)</label>
+            <label className="mb-1 block text-xs font-medium text-slate-700">Password (min 8 chars)</label>
             <input
               type="password"
               className="input"
@@ -105,7 +105,7 @@ export default function RegisterPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">Batch</label>
+            <label className="mb-1 block text-xs font-medium text-slate-700">Batch</label>
             <input
               className="input"
               value={form.batch}
@@ -114,7 +114,7 @@ export default function RegisterPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">Section</label>
+            <label className="mb-1 block text-xs font-medium text-slate-700">Section</label>
             <input
               className="input"
               value={form.section}
@@ -123,7 +123,7 @@ export default function RegisterPage() {
             />
           </div>
           {error && (
-            <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-xs text-rose-300">
+            <p className="sm:col-span-2 rounded-lg bg-rose-100 px-3 py-2 text-xs text-rose-700">
               {error.includes("404")
                 ? "Backend API (/api/v1) is not running on this Mac yet. Start Docker Compose for real accounts, or click Try Demo Mode below."
                 : error}
@@ -138,15 +138,15 @@ export default function RegisterPage() {
               await startDemo();
               router.replace("/");
             }}
-            className="btn-secondary sm:col-span-2 border-amber-500/40 text-amber-200 hover:bg-amber-950/40"
+            className="btn-secondary sm:col-span-2 border-amber-200 text-amber-800 hover:bg-amber-50"
           >
             Try Demo Mode (Preview Every Screen Now)
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-slate-400">
+        <p className="mt-5 text-center text-xs text-slate-500">
           Already registered?{" "}
-          <Link href="/login" className="font-semibold text-indigo-400 hover:underline">
+          <Link href="/login" className="font-semibold text-blue-600 hover:underline">
             Sign in
           </Link>
         </p>

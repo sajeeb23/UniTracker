@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import (
+    admin,
     assessments,
     attendance,
     auth,
@@ -38,6 +39,7 @@ def create_app() -> FastAPI:
 
     prefix = settings.api_v1_prefix
     app.include_router(auth.router, prefix=prefix)
+    app.include_router(admin.router, prefix=prefix)
     app.include_router(batches.router, prefix=prefix)
     app.include_router(semesters.router, prefix=prefix)
     app.include_router(courses.router, prefix=prefix)

@@ -78,8 +78,8 @@ export default function TranscriptsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">Result PDF Importer &amp; Dual-Mode CGPA</h1>
-        <p className="text-xs text-slate-400">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Result PDF Importer &amp; Dual-Mode CGPA</h1>
+        <p className="text-xs text-slate-500">
           Uploads never silently overwrite history. Raw PDFs are stored privately under your tenant prefix.
         </p>
       </div>
@@ -89,23 +89,23 @@ export default function TranscriptsPage() {
         <div className="card p-6">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Effective CGPA</p>
-              <p className="mt-1 text-4xl font-extrabold text-white">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Effective CGPA</p>
+              <p className="mt-1 text-4xl font-extrabold text-slate-900">
                 {cgpa?.effective_cgpa != null ? cgpa.effective_cgpa.toFixed(2) : "—"}
               </p>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-slate-500">
                 Credits: {cgpa?.effective_credits ?? "—"} · PDF Calc:{" "}
                 {cgpa?.computed_cgpa != null ? cgpa.computed_cgpa.toFixed(2) : "—"}
               </p>
             </div>
             <div className="flex flex-col items-end gap-1.5">
               {cgpa?.is_manual_override && (
-                <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-500/40">
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200">
                   Manual Override
                 </span>
               )}
               {cgpa?.is_draft && (
-                <span className="rounded-full bg-sky-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300">
+                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
                   Draft / Unverified
                 </span>
               )}
@@ -113,7 +113,7 @@ export default function TranscriptsPage() {
           </div>
 
           {cgpa?.is_manual_override && (
-            <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
+            <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
               <span>Reason: {cgpa.manual_override_reason}</span>
               <button onClick={() => resetOverride.mutate()} className="inline-flex items-center gap-1 font-semibold underline">
                 <RotateCcw className="h-3 w-3" /> Reset to PDF Calculation
@@ -155,10 +155,10 @@ export default function TranscriptsPage() {
         </div>
 
         {/* Upload PDF */}
-        <div className="card flex flex-col items-center justify-center border-dashed border-slate-700 p-8 text-center">
-          <Upload className="h-9 w-9 text-indigo-400" />
-          <h2 className="mt-3 text-base font-bold text-white">Upload Draft Academic Record PDF</h2>
-          <p className="mt-1 max-w-sm text-xs text-slate-400">
+        <div className="card flex flex-col items-center justify-center border-dashed border-blue-100 p-8 text-center">
+          <Upload className="h-9 w-9 text-blue-600" />
+          <h2 className="mt-3 text-base font-bold text-slate-900">Upload Draft Academic Record PDF</h2>
+          <p className="mt-1 max-w-sm text-xs text-slate-500">
             Detects shifted columns, <code>F*(S)</code>, <code>F*(R)</code>, <code>clear(S)</code>, missing CH, duplicate rows &amp; draft disclaimers before committing.
           </p>
           <label className="btn-primary mt-5 cursor-pointer">
@@ -174,13 +174,13 @@ export default function TranscriptsPage() {
               }}
             />
           </label>
-          {uploadError && <p className="mt-3 text-xs text-rose-400">{uploadError}</p>}
+          {uploadError && <p className="mt-3 text-xs text-rose-600">{uploadError}</p>}
         </div>
       </div>
 
       {/* Snapshot History */}
       <section className="card p-5">
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-300">
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-700">
           Versioned Snapshot History ({snapshots.length})
         </h2>
         <div className="space-y-2">
@@ -188,15 +188,15 @@ export default function TranscriptsPage() {
             <Link
               key={s.id}
               href={`/transcripts/${s.id}/review`}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/60 px-4 py-3 transition hover:border-indigo-500/40"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-white px-4 py-3 transition hover:border-blue-200"
             >
               <div className="flex items-center gap-3">
-                <FileText className="h-4 w-4 text-slate-400" />
+                <FileText className="h-4 w-4 text-slate-500" />
                 <div>
-                  <p className="text-sm font-semibold text-white">
+                  <p className="text-sm font-semibold text-slate-900">
                     {s.original_filename || "Manual Entry Snapshot"}
                   </p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {new Date(s.imported_at).toLocaleString()} · {s.status}
                     {s.computed_cgpa != null ? ` · Computed ${Number(s.computed_cgpa).toFixed(2)}` : ""}
                   </p>
@@ -204,12 +204,12 @@ export default function TranscriptsPage() {
               </div>
               <div className="flex items-center gap-2">
                 {s.is_active && (
-                  <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
                     ACTIVE
                   </span>
                 )}
                 {s.is_draft && (
-                  <span className="rounded-full bg-sky-500/20 px-2.5 py-0.5 text-[10px] font-bold text-sky-300">
+                  <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold text-blue-700">
                     DRAFT
                   </span>
                 )}
