@@ -34,3 +34,8 @@ Untitled-*
 tmp/
 *.pdf
 !backend/tests/fixtures/*.pdf
+
+node_modules/
+.env*
+dist/
+build/
