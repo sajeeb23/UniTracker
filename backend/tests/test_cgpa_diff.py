@@ -42,11 +42,11 @@ def test_cgpa_retake_best_grade_and_supple_cap():
     ]
     cgpa, credits = compute_cgpa(records, {"retake_rule": "best_grade", "supple_grade_cap": None})
     assert credits == Decimal("6.00")
-    assert cgpa == Decimal("3.88")
+    assert cgpa == Decimal("3.87")  # 3.875 is cut, not rounded
 
     # With supple cap at 3.25
     cgpa_capped, _ = compute_cgpa(records, {"retake_rule": "best_grade", "supple_grade_cap": 3.25})
-    assert cgpa_capped == Decimal("3.63")
+    assert cgpa_capped == Decimal("3.62")
 
 
 def test_snapshot_diff_detects_cleared_supple_and_preserves_override():

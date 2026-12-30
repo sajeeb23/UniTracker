@@ -52,6 +52,19 @@ def detect_column_anchors(words: List[Dict]) -> Optional[Dict[str, Tuple[float, 
         left = 0.0 if i == 0 else (ordered[i - 1][1] + x_start) / 2.0 - 4.0
         right = 9999.0 if i == len(ordered) - 1 else (x_start + ordered[i + 1][1]) / 2.0 - 4.0
         bounds[col_name] = (left, right)
+
+    # "Status" is left-aligned after a long title column, so split at its own left edge
+    # instead of halfway between the headings.
+    names = [name for name, _ in ordered]
+    if "status" in names:
+        i = names.index("status")
+        left = best_anchors["status"] - 4.0
+        right = ordered[i + 1][1] - 4.0 if i + 1 < len(ordered) else 9999.0
+        bounds["status"] = (left, right)
+        if i > 0:
+            bounds[names[i - 1]] = (bounds[names[i - 1]][0], left)
+        if i + 1 < len(ordered):
+            bounds[names[i + 1]] = (right, bounds[names[i + 1]][1])
     return bounds
 
 

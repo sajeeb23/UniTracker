@@ -53,6 +53,12 @@ export default function TranscriptsPage() {
     onError: (err) => setUploadError(err instanceof Error ? err.message : "Upload failed"),
   });
 
+  const manualEntry = useMutation({
+    mutationFn: () => api.post<{ id: string }>("/transcripts/snapshots/manual"),
+    onSuccess: (res) => router.push(`/transcripts/${res.id}/review`),
+    onError: (err) => setUploadError(err instanceof Error ? err.message : "Could not start manual entry"),
+  });
+
   const saveOverride = useMutation({
     mutationFn: () =>
       api.put("/transcripts/cgpa/override", {
@@ -174,6 +180,9 @@ export default function TranscriptsPage() {
               }}
             />
           </label>
+          <button onClick={() => manualEntry.mutate()} disabled={manualEntry.isPending} className="btn-secondary mt-3">
+            Type results manually
+          </button>
           {uploadError && <p className="mt-3 text-xs text-rose-600">{uploadError}</p>}
         </div>
       </div>

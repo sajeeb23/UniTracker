@@ -50,6 +50,14 @@ class CourseRecordUpdateRequest(BaseModel):
     manual_override_reason: Optional[str] = Field(default=None, max_length=300)
 
 
+class CourseRecordCreateRequest(BaseModel):
+    semester_label: str = Field(min_length=1, max_length=64)
+    course_code: str = Field(min_length=2, max_length=32)
+    course_title: str = Field(default="", max_length=200)
+    credit_hours: Decimal = Field(gt=0, le=20)
+    letter_grade: str = Field(min_length=1, max_length=10)
+
+
 class TranscriptSnapshotResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

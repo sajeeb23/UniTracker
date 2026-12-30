@@ -15,6 +15,7 @@ from app.services.pdf_parser.markers import (
     DEFAULT_GP_MAP,
     LETTER_GRADES,
     SEMESTER_HEADER_RE,
+    SEMESTER_LINE_RE,
     detect_draft_disclaimer,
     flag_duplicate_rows,
     normalize_course_code,
@@ -180,6 +181,64 @@ def parse_text_fallback(
     return flag_duplicate_rows(records)
 
 
+def _split_glued_status(words: List[Dict]) -> List[Dict]:
+    """Long titles can touch the next column, e.g. "AnalysisRegular"."""
+    result: List[Dict] = []
+    for w in words:
+        m = re.match(r"^(.+?[a-z])(Regular)$", str(w["text"]))
+        if not m:
+            result.append(w)
+            continue
+        cut = float(w["x1"]) - (float(w["x1"]) - float(w["x0"])) * len(m.group(2)) / len(w["text"])
+        result.append({**w, "text": m.group(1), "x1": cut})
+        result.append({**w, "text": m.group(2), "x0": cut})
+    return result
+
+
+def _group_course_rows(words: List[Dict]) -> List[Any]:
+    """Return semester labels (str) and course rows (list of words) in page order.
+
+    A course row starts at its course code and runs to the next one, so cells that sit a
+    little higher or lower, and wrapped titles, stay in the same row.
+    """
+    lines: List[List[Dict]] = []
+    for w in sorted(_split_glued_status(words), key=lambda x: (float(x["top"]), float(x["x0"]))):
+        if lines and float(w["top"]) - float(lines[-1][0]["top"]) <= 2.5:
+            lines[-1].append(w)
+        else:
+            lines.append([w])
+
+    rows: List[Any] = []
+    current: Optional[List[Dict]] = None
+    for line in lines:
+        line.sort(key=lambda x: float(x["x0"]))
+        text = " ".join(str(w["text"]) for w in line)
+        first = str(line[0]["text"])
+        starts_course = bool(COURSE_CODE_RE.match(normalize_course_code(first)))
+        sem = None if starts_course else SEMESTER_LINE_RE.match(text)
+        if sem:
+            rows.append(sem.group(0).strip())
+            current = None
+        elif starts_course:
+            current = list(line)
+            rows.append(current)
+        elif text.lower().startswith(("credit completed", "cgpa", "note:")):
+            current = None
+        elif current is not None and float(line[0]["top"]) - float(current[0]["top"]) <= 30:
+            current.extend(line)
+    return rows
+
+
+def read_printed_totals(full_text: str) -> Dict[str, Optional[Decimal]]:
+    """The totals the university prints, used to check what we extracted."""
+    credits = re.search(r"Credit\s+completed\s*:\s*([\d.]+)", full_text, re.I)
+    cgpa = re.search(r"\bCGPA\s*:\s*([\d.]+)", full_text, re.I)
+    return {
+        "credits": parse_decimal_safe(credits.group(1)) if credits else None,
+        "cgpa": parse_decimal_safe(cgpa.group(1)) if cgpa else None,
+    }
+
+
 def extract_transcript_pdf(
     pdf_bytes: bytes, gp_map: Dict[str, Decimal] | None = None
 ) -> Dict[str, Any]:
@@ -224,23 +283,11 @@ def extract_transcript_pdf(
             bounds = detect_column_anchors(words) or last_bounds
             if bounds:
                 last_bounds = bounds
-
-            if bounds:
-                by_y: Dict[int, List[Dict]] = {}
-                for w in words:
-                    y_key = round(float(w["top"]) / 5) * 5
-                    by_y.setdefault(y_key, []).append(w)
-
                 row_idx = 0
-                for _y, row_words in sorted(by_y.items()):
-                    line_txt = " ".join(str(w["text"]) for w in sorted(row_words, key=lambda x: x["x0"]))
-                    sem_m = SEMESTER_HEADER_RE.search(line_txt)
-                    if sem_m and any(k in line_txt.lower() for k in ("semester", "year", "level", "spring", "summer", "fall")):
-                        first_tok = line_txt.split()[0] if line_txt.split() else ""
-                        if not COURSE_CODE_RE.match(normalize_course_code(first_tok)):
-                            current_sem = sem_m.group(1).strip()
-                            continue
-
+                for row_words in _group_course_rows(words):
+                    if isinstance(row_words, str):
+                        current_sem = row_words
+                        continue
                     raw_cols = assign_row_to_columns(row_words, bounds)
                     repaired, shifted = repair_shifted_row(raw_cols)
                     rec = _build_record(repaired, current_sem, p_idx, row_idx, shifted, gp_map)
@@ -268,6 +315,7 @@ def extract_transcript_pdf(
         })
 
     return {
+        "printed_totals": read_printed_totals(full_text),
         "page_count": page_count,
         "is_draft": is_draft,
         "draft_disclaimer_text": disclaimer,

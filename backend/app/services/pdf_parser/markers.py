@@ -19,6 +19,12 @@ SEMESTER_HEADER_RE = re.compile(
     re.I,
 )
 
+# A whole line that is only a semester heading, e.g. "1:3 Autumn 2025"
+SEMESTER_LINE_RE = re.compile(
+    r"^(?:\d\s*[:.]\s*\d\s*)?(?:(?:Spring|Summer|Fall|Autumn)\s*[-/]?\s*20\d{2}|(?:Year|Level)\s*\d\s*(?:Semester|Term)\s*\d|Semester\s*[:\-]?\s*[\d.:]+)\s*$",
+    re.I,
+)
+
 COURSE_CODE_RE = re.compile(r"^([A-Z]{2,5})\s*[-–]?\s*(\d{3,4}[A-Z]?)$", re.I)
 
 LETTER_GRADES = {"A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F", "I", "W", "S", "P", "AB", "EX"}
@@ -106,14 +112,27 @@ def flag_duplicate_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             continue
         seen.setdefault(key, []).append(idx)
 
-    for (_sem, code), indices in seen.items():
-        if len(indices) > 1:
-            for pos, row_idx in enumerate(indices):
-                flags = rows[row_idx].setdefault("flags_json", [])
-                if "duplicate_row" not in flags:
-                    flags.append("duplicate_row")
-                # Keep the latest/most complete row active by default; flag earlier ones for review
-                if pos < len(indices) - 1:
-                    rows[row_idx]["is_duplicate_suppressed"] = True
-                    rows[row_idx]["is_included_in_cgpa"] = False
+    for indices in seen.values():
+        if len(indices) < 2:
+            continue
+        # Keep the row that carries credits and a grade, latest first. A "clear(S)" line has
+        # neither, so it must not replace the graded row.
+        keep = max(
+            indices,
+            key=lambda i: (
+                rows[i].get("credit_hours") is not None,
+                rows[i].get("letter_grade") is not None,
+                i,
+            ),
+        )
+        for row_idx in indices:
+            flags = rows[row_idx].setdefault("flags_json", [])
+            if "duplicate_row" not in flags:
+                flags.append("duplicate_row")
+            if row_idx != keep:
+                rows[row_idx]["is_duplicate_suppressed"] = True
+                rows[row_idx]["is_included_in_cgpa"] = False
+                if rows[row_idx].get("attempt_tag") == AttemptTag.clear_supple:
+                    rows[keep]["attempt_tag"] = AttemptTag.clear_supple
+                    rows[keep]["raw_status_marker"] = rows[row_idx].get("raw_status_marker")
     return rows

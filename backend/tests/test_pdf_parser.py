@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
 
 from app.models.enums import AttemptTag
+from app.services.cgpa_engine import compute_cgpa
 from app.services.pdf_parser.columns import repair_shifted_row
-from app.services.pdf_parser.extractor import parse_text_fallback
+from app.services.pdf_parser.extractor import extract_transcript_pdf, parse_text_fallback
 from app.services.pdf_parser.markers import (
     detect_draft_disclaimer,
     flag_duplicate_rows,
@@ -75,3 +79,50 @@ def test_missing_ch_and_duplicate_row_flags():
     assert "missing_ch" in missing_ch["flags_json"]
     assert missing_ch["credit_hours"] is None
     assert missing_ch["is_included_in_cgpa"] is False
+
+
+def test_university_layout_with_offset_cells_and_supple_pass():
+    """Made-up record in the university's layout: offset cells, long titles, a supple pass."""
+    fitz = pytest.importorskip("fitz")
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+
+    def put(x, y, text):
+        page.insert_text((x, y), text, fontsize=9)
+
+    for x, label in [(43, "Code"), (103, "Title"), (303, "Status"), (343, "CH"), (383, "With"), (423, "LG"), (463, "GP/CH")]:
+        put(x, 100, label)
+    put(43, 115, "1:1 Spring 2025")
+    rows = [
+        ("CSE-101", "Programming", "3", "B", "3.00"),
+        ("MAT-135", "Matrices and Fourier Analysis", "3", "C+", "2.50"),
+        ("MAT-135", "Matrices and Fourier Analysis", "", "clear(S)", "0.00"),
+        ("PHY-101", "Physics", "", "F*(S)", "0.00"),
+    ]
+    for i, (code, title, ch, lg, gp) in enumerate(rows):
+        y = 130 + i * 13
+        put(43, y, code)
+        put(103, y, title)
+        put(303, y, "Regular")
+        put(348, y, ch)
+        put(373, y + 1, "36th[A]")  # sits slightly lower, as in the real file
+        put(428, y + 1, lg)
+        put(478, y, gp)
+    put(43, 115 + 13 * 6, "1:2 Autumn 2025")
+    put(43, 115 + 13 * 7, "CSE-201")
+    put(103, 115 + 13 * 7, "Data Structure")
+    put(303, 115 + 13 * 7, "Regular")
+    put(348, 115 + 13 * 7, "3")
+    put(428, 115 + 13 * 7, "A")
+    put(478, 115 + 13 * 7, "3.75")
+    put(43, 240, "Credit completed:9")
+    put(43, 253, "CGPA:3.08")
+
+    parsed = extract_transcript_pdf(doc.tobytes())
+    counted = {r["course_code"]: r for r in parsed["records"] if r["is_included_in_cgpa"]}
+    assert set(counted) == {"CSE-101", "MAT-135", "CSE-201"}
+    assert counted["MAT-135"]["letter_grade"] == "C+"
+    assert counted["CSE-201"]["semester_label"] == "1:2 Autumn 2025"
+    cgpa, credits = compute_cgpa([SimpleNamespace(**r) for r in parsed["records"]])
+    assert credits == parsed["printed_totals"]["credits"]
+    assert cgpa == parsed["printed_totals"]["cgpa"]

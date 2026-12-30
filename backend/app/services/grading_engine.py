@@ -26,6 +26,10 @@ def _to_float(val: Decimal | float | int | None, default: float = 0.0) -> float:
     return float(val)
 
 
+# Pass mark in the 40-mark final exam (16 of 40), as a share of the final's weight
+FINAL_PASS_RATIO = 16 / 40
+
+
 def compute_final_floor(
     target_total: float,
     earned_ca: float,
@@ -34,6 +38,8 @@ def compute_final_floor(
 ) -> Dict[str, Any]:
     locked_needed = round(target_total - earned_ca, 2)
     projected_needed = round(target_total - (earned_ca + pending_ca_weight), 2)
+
+    min_final = round(final_weight * FINAL_PASS_RATIO, 2)
 
     def _status(needed: float) -> str:
         if needed <= 0:
@@ -44,10 +50,10 @@ def compute_final_floor(
 
     return {
         "target_total": target_total,
-        "locked_needed": max(0.0, locked_needed),
+        "locked_needed": max(min_final, locked_needed),
         "locked_raw_needed": locked_needed,
         "locked_status": _status(locked_needed),
-        "projected_needed": max(0.0, projected_needed),
+        "projected_needed": max(min_final, projected_needed),
         "projected_raw_needed": projected_needed,
         "projected_status": _status(projected_needed),
         "final_weight": final_weight,

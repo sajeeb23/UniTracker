@@ -17,6 +17,7 @@ from app.models.enums import SnapshotStatus, TranscriptSourceType
 from app.models.models import CourseRecord, TranscriptSnapshot, User
 from app.schemas.transcripts import (
     CommitSnapshotRequest,
+    CourseRecordCreateRequest,
     CourseRecordResponse,
     CourseRecordUpdateRequest,
     ManualCgpaOverrideRequest,
@@ -25,6 +26,7 @@ from app.schemas.transcripts import (
 from app.services.cgpa_engine import build_gp_map_from_policy, compute_cgpa
 from app.services.pdf_parser.differ import compute_snapshot_diff
 from app.services.pdf_parser.extractor import extract_transcript_pdf
+from app.services.pdf_parser.markers import DEFAULT_GP_MAP, normalize_course_code
 
 router = APIRouter(prefix="/transcripts", tags=["transcripts"])
 
@@ -50,6 +52,21 @@ async def _get_active_snapshot(db: AsyncSession, user_id: UUID) -> TranscriptSna
         )
     )
     return res.scalar_one_or_none()
+
+
+def _grade_for(user: User, letter: str) -> tuple[str, Decimal]:
+    letter = letter.strip().upper()
+    gp_map = build_gp_map_from_policy(user.grading_policy_json) or DEFAULT_GP_MAP
+    if letter not in gp_map:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Unknown grade: {letter}")
+    return letter, gp_map[letter]
+
+
+async def _recompute(db: AsyncSession, user: User, snap: TranscriptSnapshot) -> None:
+    res = await db.execute(
+        select(CourseRecord).where(CourseRecord.user_id == user.id, CourseRecord.snapshot_id == snap.id)
+    )
+    snap.computed_cgpa, snap.computed_credits = compute_cgpa(res.scalars().all(), user.grading_policy_json)
 
 
 @router.post("/upload", response_model=TranscriptSnapshotResponse, status_code=status.HTTP_201_CREATED)
@@ -130,6 +147,17 @@ async def upload_transcript_pdf(
     computed_cgpa, computed_credits = compute_cgpa(created_records, current_user.grading_policy_json)
     snapshot.computed_cgpa = computed_cgpa
     snapshot.computed_credits = computed_credits
+
+    printed = parsed["printed_totals"]
+    mismatches = []
+    if printed["cgpa"] is not None and printed["cgpa"] != computed_cgpa:
+        mismatches.append(f"CGPA: the PDF says {printed['cgpa']}, the rows add up to {computed_cgpa}")
+    if printed["credits"] is not None and printed["credits"] != computed_credits:
+        mismatches.append(f"Credits: the PDF says {printed['credits']}, the rows add up to {computed_credits}")
+    if mismatches:
+        snapshot.parser_warnings_json = parsed["warnings"] + [
+            {"page": 0, "code": "totals_mismatch", "message": ". ".join(mismatches)}
+        ]
 
     # Compute delta diff against active committed snapshot
     if prev_snap:
@@ -259,23 +287,119 @@ async def update_snapshot_record(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course record not found")
 
     data = payload.model_dump(exclude_unset=True)
+    if data.get("letter_grade"):
+        data["letter_grade"], data["grade_point"] = _grade_for(current_user, data["letter_grade"])
     for k, v in data.items():
         setattr(rec, k, v)
+    rec.is_manual_override = True
     if rec.credit_hours is not None and rec.grade_point is not None:
         rec.gp_x_ch = (Decimal(str(rec.credit_hours)) * Decimal(str(rec.grade_point))).quantize(Decimal("0.01"))
+        # A row the student has just completed now counts
+        if "is_included_in_cgpa" not in data:
+            rec.is_included_in_cgpa = True
     if rec.is_duplicate_suppressed:
         rec.is_included_in_cgpa = False
 
-    # Recompute snapshot CGPA live
-    all_res = await db.execute(
-        select(CourseRecord).where(CourseRecord.user_id == current_user.id, CourseRecord.snapshot_id == snap.id)
-    )
-    all_recs = all_res.scalars().all()
-    snap.computed_cgpa, snap.computed_credits = compute_cgpa(all_recs, current_user.grading_policy_json)
-
+    await _recompute(db, current_user, snap)
     await db.commit()
     await db.refresh(rec)
     return CourseRecordResponse.model_validate(rec)
+
+
+@router.post("/snapshots/manual", response_model=TranscriptSnapshotResponse, status_code=status.HTTP_201_CREATED)
+async def start_manual_snapshot(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Open a draft for typing results by hand, starting from the saved rows if there are any."""
+    active = await _get_active_snapshot(db, current_user.id)
+    snap = TranscriptSnapshot(
+        id=uuid4(),
+        user_id=current_user.id,
+        source_type=TranscriptSourceType.manual_entry,
+        status=SnapshotStatus.parsed_pending_review,
+        is_active=False,
+        previous_snapshot_id=active.id if active else None,
+        imported_at=utc_now(),
+    )
+    db.add(snap)
+    await db.flush()
+
+    if active:
+        res = await db.execute(
+            select(CourseRecord).where(
+                CourseRecord.user_id == current_user.id, CourseRecord.snapshot_id == active.id
+            )
+        )
+        skip = {"id", "snapshot_id", "created_at", "updated_at"}
+        for old in res.scalars().all():
+            values = {c.key: getattr(old, c.key) for c in CourseRecord.__table__.columns if c.key not in skip}
+            db.add(CourseRecord(snapshot_id=snap.id, **values))
+        await db.flush()
+
+    await _recompute(db, current_user, snap)
+    await db.commit()
+    return await get_snapshot(snapshot_id=snap.id, current_user=current_user, db=db)
+
+
+@router.post(
+    "/snapshots/{snapshot_id}/records",
+    response_model=CourseRecordResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_snapshot_record(
+    snapshot_id: UUID,
+    payload: CourseRecordCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    snap = await _get_snapshot_or_404(db, current_user.id, snapshot_id)
+    letter, gp = _grade_for(current_user, payload.letter_grade)
+    code = normalize_course_code(payload.course_code)
+    semester = payload.semester_label.strip()
+    rec = CourseRecord(
+        user_id=current_user.id,
+        snapshot_id=snap.id,
+        logical_course_key=f"{code}::{semester.upper().replace(' ', '-')}"[:80],
+        semester_label=semester,
+        course_code=code,
+        course_title=payload.course_title.strip() or code,
+        credit_hours=payload.credit_hours,
+        letter_grade=letter,
+        grade_point=gp,
+        gp_x_ch=(payload.credit_hours * gp).quantize(Decimal("0.01")),
+        is_manual_override=True,
+    )
+    db.add(rec)
+    await db.flush()
+    await _recompute(db, current_user, snap)
+    await db.commit()
+    await db.refresh(rec)
+    return CourseRecordResponse.model_validate(rec)
+
+
+@router.delete("/snapshots/{snapshot_id}/records/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_snapshot_record(
+    snapshot_id: UUID,
+    record_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    snap = await _get_snapshot_or_404(db, current_user.id, snapshot_id)
+    res = await db.execute(
+        select(CourseRecord).where(
+            CourseRecord.id == record_id,
+            CourseRecord.snapshot_id == snap.id,
+            CourseRecord.user_id == current_user.id,
+        )
+    )
+    rec = res.scalar_one_or_none()
+    if rec is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course record not found")
+    await db.delete(rec)
+    await db.flush()
+    await _recompute(db, current_user, snap)
+    await db.commit()
 
 
 @router.post("/snapshots/{snapshot_id}/commit", response_model=TranscriptSnapshotResponse)

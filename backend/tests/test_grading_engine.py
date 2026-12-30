@@ -25,7 +25,7 @@ def test_final_exam_floor_calculation():
 
     secured = compute_final_floor(target_total=75.0, earned_ca=76.0, pending_ca_weight=0.0, final_weight=40.0)
     assert secured["locked_status"] == "secured"
-    assert secured["locked_needed"] == 0.0
+    assert secured["locked_needed"] == 16.0  # the final still needs a pass (16/40)
 
 
 def test_course_metrics_flags_missed_t24h_draft_check():

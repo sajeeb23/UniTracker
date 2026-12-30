@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app.models.enums import AttemptTag
@@ -59,5 +59,6 @@ def compute_cgpa(
     if total_ch <= 0:
         return None, Decimal("0.00")
 
-    cgpa = (total_gp_x_ch / total_ch).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    # The university cuts CGPA to two decimals (2.945 is printed as 2.94)
+    cgpa = (total_gp_x_ch / total_ch).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
     return cgpa, total_ch.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

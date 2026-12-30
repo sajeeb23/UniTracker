@@ -5,21 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { api } from "@/lib/api";
-
-interface RecordRow {
-  id: string;
-  semester_label: string;
-  course_code: string;
-  course_title: string;
-  credit_hours: number | null;
-  raw_status_marker: string | null;
-  attempt_tag: string;
-  letter_grade: string | null;
-  grade_point: number | null;
-  flags_json: string[];
-  is_manual_override: boolean;
-  is_duplicate_suppressed: boolean;
-}
+import { ResultRows, type ResultRow } from "@/components/ResultRows";
 
 interface SnapshotDetail {
   id: string;
@@ -36,7 +22,8 @@ interface SnapshotDetail {
     preserved_manual_overrides_count?: number;
     cgpa_delta?: number | null;
   };
-  records: RecordRow[];
+  parser_warnings_json?: { code: string; message: string }[];
+  records: ResultRow[];
 }
 
 export default function TranscriptReviewPage() {
@@ -63,14 +50,14 @@ export default function TranscriptReviewPage() {
     },
   });
 
-  if (!snap) return <div className="py-12 text-center text-sm text-slate-500">Loading snapshot review...</div>;
+  if (!snap) return <div className="py-12 text-center text-sm text-slate-500">Loading results...</div>;
   const diff = snap.diff_summary_json || {};
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Review &amp; Commit Snapshot</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Check your results</h1>
           <p className="text-xs text-slate-500">
             {snap.original_filename} · Computed CGPA: {snap.computed_cgpa ?? "—"} ({snap.computed_credits ?? "—"} CH)
           </p>
@@ -82,13 +69,23 @@ export default function TranscriptReviewPage() {
               checked={overwriteOverrides}
               onChange={(e) => setOverwriteOverrides(e.target.checked)}
             />
-            Overwrite existing manual overrides
+            Replace my earlier corrections
           </label>
           <button onClick={() => commit.mutate()} disabled={commit.isPending} className="btn-primary">
-            <CheckCircle2 className="h-4 w-4" /> Commit Snapshot
+            <CheckCircle2 className="h-4 w-4" /> Save results
           </button>
         </div>
       </div>
+
+      {snap.parser_warnings_json
+        ?.filter((w) => w.code === "totals_mismatch")
+        .map((w) => (
+          <p key={w.code} className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+            <strong>Check the rows.</strong> {w.message} (at the time of upload).
+          </p>
+        ))}
+
+      {commit.isError && <p className="text-xs text-rose-600">{commit.error.message}</p>}
 
       {snap.is_draft && (
         <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-800">
@@ -125,57 +122,7 @@ export default function TranscriptReviewPage() {
         </div>
       </div>
 
-      {/* Extracted Rows Table */}
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-xs">
-          <thead className="border-b border-blue-100 bg-white text-[11px] uppercase text-slate-500">
-            <tr>
-              <th className="px-4 py-3">Sem</th>
-              <th className="px-4 py-3">Code</th>
-              <th className="px-4 py-3">Title</th>
-              <th className="px-4 py-3">CH</th>
-              <th className="px-4 py-3">Marker / Tag</th>
-              <th className="px-4 py-3">Grade</th>
-              <th className="px-4 py-3">Flags</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-blue-100">
-            {snap.records.map((r) => (
-              <tr key={r.id} className={r.is_duplicate_suppressed ? "opacity-45 line-through" : ""}>
-                <td className="px-4 py-2.5 text-slate-700">{r.semester_label}</td>
-                <td className="px-4 py-2.5 font-semibold text-slate-900">{r.course_code}</td>
-                <td className="px-4 py-2.5 text-slate-800">{r.course_title}</td>
-                <td className="px-4 py-2.5 text-slate-700">{r.credit_hours ?? "MISSING"}</td>
-                <td className="px-4 py-2.5">
-                  <span className="rounded bg-blue-50 px-2 py-0.5 text-[10px] text-slate-800">
-                    {r.raw_status_marker || r.attempt_tag}
-                  </span>
-                </td>
-                <td className="px-4 py-2.5 font-bold text-blue-700">
-                  {r.letter_grade ?? "—"} ({r.grade_point ?? "—"})
-                </td>
-                <td className="px-4 py-2.5">
-                  <div className="flex flex-wrap gap-1">
-                    {r.flags_json.map((flag) => (
-                      <span
-                        key={flag}
-                        className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700"
-                      >
-                        {flag}
-                      </span>
-                    ))}
-                    {r.is_manual_override && (
-                      <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] text-blue-700">
-                        override
-                      </span>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ResultRows snapshotId={id} records={snap.records} />
     </div>
   );
 }
