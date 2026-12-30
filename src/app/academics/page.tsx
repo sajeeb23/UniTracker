@@ -154,7 +154,7 @@ export default function AcademicsPage() {
               {currentCgpa !== null ? currentCgpa.toFixed(2) : "—"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Earned credits: {currentCredits ?? "—"} · PDF calc: {cgpa?.computed_cgpa ?? "—"}
+              Earned credits: {currentCredits ?? "—"}
             </p>
             {cgpa?.is_manual_override && (
               <span className="mt-2 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
