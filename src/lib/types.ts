@@ -88,6 +88,8 @@ export interface Course {
   max_absences: number;
   is_cleared: boolean;
   is_archived: boolean;
+  manual_grade_letter?: string | null;
+  manual_grade_point?: number | null;
   created_at: string;
 }
 
@@ -204,6 +206,8 @@ export interface CourseTrackerItem extends CourseMarksSummary {
   slot_count: number;
   projected_letter: string | null;
   projected_gp: number | null;
+  manual_grade_letter?: string | null;
+  manual_grade_point?: number | null;
 }
 
 export interface AttendanceOverview {
