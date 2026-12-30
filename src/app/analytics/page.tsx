@@ -11,6 +11,11 @@ interface CoursePerf {
   title: string;
   ca_pct: number | null;
   attendance_pct: number;
+  earned_ca: number;
+  ca_weight: number;
+  graded_ca_weight: number;
+  final_weight: number;
+  is_recovery: boolean;
   attended: number;
   missed: number;
   status_tone: string;
@@ -32,6 +37,26 @@ interface AnalyticsPayload {
   course_performance: CoursePerf[];
   weak_subjects: WeakSubject[];
   attendance_trend: AttendanceDay[];
+  task_status: Record<string, number>;
+  a_plus_min: number;
+  settings: { target_cgpa: number | null; target_total_credits: number | null };
+}
+
+const TASK_LABELS: [string, string][] = [
+  ["upcoming", "Upcoming"],
+  ["draft_ready", "Draft ready"],
+  ["submitted", "Submitted"],
+  ["verified", "Verified"],
+  ["graded", "Graded"],
+  ["missed", "Missed"],
+];
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+// Marks still needed in the final; pass mark is 40% of the final (16 of 40)
+function needed(c: CoursePerf, target: number) {
+  const n = Math.max(round(target), 0);
+  return n > c.final_weight ? "Not possible" : String(n);
 }
 
 export default function AnalyticsPage() {
@@ -61,6 +86,15 @@ export default function AnalyticsPage() {
   const attended = data.course_performance.reduce((n, c) => n + c.attended, 0);
   const held = attended + data.course_performance.reduce((n, c) => n + c.missed, 0);
   const attendance = held ? Math.round((attended / held) * 100) : null;
+
+  // Recovery (supplementary/retake) courses keep old marks, so they are left out of the marks table
+  const marked = data.course_performance.filter((c) => !c.is_recovery && c.graded_ca_weight > 0);
+  const tracked = data.course_performance.filter((c) => c.attended + c.missed > 0);
+  const taskTotal = Object.values(data.task_status).reduce((a, b) => a + b, 0);
+  const goals = [
+    ["CGPA", results?.cgpa, data.settings.target_cgpa],
+    ["Credits", results?.credits, data.settings.target_total_credits],
+  ].filter((g): g is [string, number, number] => typeof g[1] === "number" && !!g[2]);
 
   return (
     <AppShell
@@ -94,6 +128,109 @@ export default function AnalyticsPage() {
             to see GPA, CGPA and grade graphs here.
           </p>
         )}
+
+        {goals.length > 0 && (
+          <section className="card p-5">
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">Progress to Your Targets</h2>
+            <div className="space-y-3">
+              {goals.map(([label, now, target]) => (
+                <div key={label}>
+                  <div className="mb-1 flex justify-between text-xs">
+                    <span className="font-semibold text-slate-800">{label}</span>
+                    <span className="text-slate-600">
+                      {label === "CGPA" ? gpa(now) : now} of {label === "CGPA" ? gpa(target) : target}
+                    </span>
+                  </div>
+                  <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-blue-600" style={{ width: `${Math.min(100, (now / target) * 100)}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="card p-5">
+          <h2 className="mb-3 text-sm font-semibold text-slate-900">Continuous Marks and Final Target</h2>
+          {marked.length === 0 ? (
+            <p className="py-4 text-center text-xs text-slate-400">Add CT, assignment or lab marks to see this.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] text-left text-xs">
+                <thead className="text-slate-500">
+                  <tr>
+                    <th className="py-1.5 font-semibold">Course</th>
+                    <th className="font-semibold">Marks so far</th>
+                    <th className="font-semibold">Final: to pass</th>
+                    <th className="font-semibold">Final: for A+</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {marked.map((c) => {
+                    const complete = c.graded_ca_weight >= c.ca_weight;
+                    return (
+                      <tr key={c.course_id} className="border-t border-slate-100 text-slate-700">
+                        <td className="py-2 font-semibold text-slate-900">{c.code}</td>
+                        <td>
+                          {round(c.earned_ca)} / {round(c.graded_ca_weight)}
+                          {!complete && <span className="text-slate-400"> (of {c.ca_weight})</span>}
+                        </td>
+                        <td>{needed(c, c.final_weight * 0.4)}</td>
+                        <td>{complete ? needed(c, data.a_plus_min - c.earned_ca) : "After all marks"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <section className="card p-5">
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">Attendance by Subject</h2>
+            {tracked.length === 0 ? (
+              <p className="py-4 text-center text-xs text-slate-400">No attendance logged yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {tracked.map((c) => (
+                  <div key={c.course_id}>
+                    <div className="mb-1 flex justify-between text-xs">
+                      <span className="font-semibold text-slate-800">{c.code}</span>
+                      <span className="text-slate-600">
+                        {c.attended}/{c.attended + c.missed} · {c.attendance_pct}%
+                      </span>
+                    </div>
+                    <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={`h-full rounded-full ${c.attendance_pct < 75 ? "bg-rose-500" : "bg-blue-600"}`}
+                        style={{ width: `${Math.min(100, c.attendance_pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="card p-5">
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">CT, Assignment and Lab Report Status ({taskTotal})</h2>
+            {taskTotal === 0 ? (
+              <p className="py-4 text-center text-xs text-slate-400">No items added yet.</p>
+            ) : (
+              <div className="grid grid-cols-3 gap-2 text-center">
+                {TASK_LABELS.map(([key, label]) => (
+                  <div key={key} className="rounded-xl bg-slate-50 p-3">
+                    <p className={`text-xl font-bold ${key === "missed" && data.task_status[key] ? "text-rose-600" : "text-slate-900"}`}>
+                      {data.task_status[key] ?? 0}
+                    </p>
+                    <p className="text-[11px] text-slate-500">{label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
 
         {/* Weak Subjects Alert */}
         <section className="card p-5">

@@ -62,6 +62,8 @@ export async function GET() {
       ca_pct: caPct,
       earned_ca: s.earned_ca,
       ca_weight: s.ca_weight,
+      graded_ca_weight: s.graded_ca_weight,
+      final_weight: s.final_weight,
       attendance_pct: s.attendance_pct,
       attended: s.attended,
       missed: s.missed,
@@ -138,7 +140,17 @@ export async function GET() {
     .semesters.filter((s) => s.sgpa !== null)
     .map((s) => ({ source: "transcript", label: s.name, total_credits: s.credits, sgpa: s.sgpa, course_count: s.courses.length }));
 
+  // CT / assignment / lab report items (everything except finals), by status
+  const activeIds = new Set(courses.map((c) => c.id));
+  const taskStatus: Record<string, number> = {};
+  for (const a of assessments) {
+    if (a.is_final || !activeIds.has(a.course_id)) continue;
+    taskStatus[a.status] = (taskStatus[a.status] ?? 0) + 1;
+  }
+
   return NextResponse.json({
+    task_status: taskStatus,
+    a_plus_min: settings.grade_scale.find((g) => g.letter === "A+")?.min_mark ?? 80,
     course_performance: coursePerformance,
     weak_subjects: weakSubjects,
     attendance_trend: attendanceTrend,
