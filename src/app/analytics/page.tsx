@@ -145,7 +145,7 @@ export default function AnalyticsPage() {
             </h2>
             {semBars.filter((s) => s.sgpa !== null).length === 0 ? (
               <p className="py-8 text-center text-xs text-slate-400">
-                Import a transcript PDF or enter course marks to compare semester SGPA.
+                Enter final grade points in Academic Management to compare semester SGPA.
               </p>
             ) : (
               <div className="flex h-44 items-end gap-4 px-2 pt-4">
