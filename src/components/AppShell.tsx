@@ -9,7 +9,6 @@ import {
   BookOpen,
   Calculator,
   CalendarDays,
-  FileUp,
   GraduationCap,
   LayoutDashboard,
   Menu,
@@ -25,7 +24,6 @@ const NAV_ITEMS = [
   { href: "/academics", label: "Academics", icon: GraduationCap },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/notifications", label: "Notifications", icon: Bell },
-  { href: "/importer", label: "PDF Importer", icon: FileUp },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

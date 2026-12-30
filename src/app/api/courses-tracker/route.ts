@@ -87,6 +87,8 @@ export async function GET(req: Request) {
       slot_count: slotMap.get(course.id) ?? 0,
       projected_letter: projectedLetter,
       projected_gp: projectedGp,
+      manual_grade_letter: course.manual_grade_letter ?? null,
+      manual_grade_point: course.manual_grade_point ?? null,
     };
   });
 

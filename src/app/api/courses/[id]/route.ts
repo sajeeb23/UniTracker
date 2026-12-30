@@ -37,6 +37,18 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       values.push(body[field] === null || body[field] === "" ? null : String(body[field]).trim());
     }
   }
+  for (const field of ["manual_grade_letter"]) {
+    if (field in body) {
+      updates.push(`${field} = ?`);
+      values.push(body[field] === null || body[field] === "" ? null : String(body[field]).trim().toUpperCase());
+    }
+  }
+  if ("manual_grade_point" in body) {
+    const gp = body.manual_grade_point === null || body.manual_grade_point === "" ? null : Number(body.manual_grade_point);
+    if (gp !== null && (!Number.isFinite(gp) || gp < 0 || gp > 4)) return NextResponse.json({ error: "Grade point must be between 0 and 4" }, { status: 400 });
+    updates.push("manual_grade_point = ?"); values.push(gp);
+  }
+
   for (const numField of ["credit_hours", "target_ca_score", "ca_weight", "final_weight", "planned_classes", "max_absences"]) {
     if (numField in body) {
       updates.push(`${numField} = ?`);

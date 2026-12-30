@@ -6,6 +6,12 @@ export async function GET() {
   const userId = getCurrentUserId();
   const settings = getUserSettings(userId);
   const db = getDb();
+  const manualRows = db.prepare("SELECT credit_hours, manual_grade_point FROM courses WHERE user_id = ? AND is_archived = 0 AND manual_grade_point IS NOT NULL").all(userId) as Array<{credit_hours:number;manual_grade_point:number}>;
+  if (manualRows.length) {
+    const credits = manualRows.reduce((sum, row) => sum + Number(row.credit_hours), 0);
+    const points = manualRows.reduce((sum, row) => sum + Number(row.credit_hours) * Number(row.manual_grade_point), 0);
+    return NextResponse.json({ has_snapshot: false, effective_cgpa: credits ? Math.round(points / credits * 100) / 100 : null, effective_credits: credits, computed_cgpa: credits ? Math.round(points / credits * 100) / 100 : null, computed_credits: credits, is_manual_override: false, manual_cgpa: null, manual_credits: null, manual_override_reason: null, is_draft: false, retake_rule: settings.retake_rule, supple_grade_cap: settings.supple_grade_cap, source: "manual_courses", graded_courses: manualRows.length });
+  }
   const snap = db
     .prepare("SELECT * FROM transcript_snapshots WHERE user_id = ? AND is_active = 1")
     .get(userId) as Record<string, unknown> | undefined;

@@ -256,6 +256,8 @@ export function getDb(): DatabaseSyncType {
       "ALTER TABLE users ADD COLUMN university_name TEXT",
       "ALTER TABLE users ADD COLUMN target_cgpa REAL",
       "ALTER TABLE users ADD COLUMN target_total_credits REAL",
+      "ALTER TABLE courses ADD COLUMN manual_grade_letter TEXT",
+      "ALTER TABLE courses ADD COLUMN manual_grade_point REAL",
       "ALTER TABLE transcript_snapshots ADD COLUMN draft_disclaimer_text TEXT",
       "ALTER TABLE transcript_snapshots ADD COLUMN parser_warnings_json TEXT NOT NULL DEFAULT '[]'",
       "ALTER TABLE transcript_snapshots ADD COLUMN previous_snapshot_id TEXT",
