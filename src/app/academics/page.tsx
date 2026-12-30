@@ -39,6 +39,7 @@ export default function AcademicsPage() {
   const [retakeRule, setRetakeRule] = useState("best_grade");
   const [suppleCap, setSuppleCap] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [gradeEdits, setGradeEdits] = useState<Record<string, { letter: string; point: string }>>({});
 
   const load = useCallback(async () => {
     const [sems, analytics, tracker, cg, set] = await Promise.all([
@@ -98,6 +99,16 @@ export default function AcademicsPage() {
     setMsg("Saved CGPA goal & retake replacement rules.");
     await load();
     setTimeout(() => setMsg(null), 2500);
+  };
+
+  const saveCourseGrade = async (courseId: string) => {
+    const edit = gradeEdits[courseId];
+    if (!edit || edit.point === "") return;
+    const point = Number(edit.point);
+    if (!Number.isFinite(point) || point < 0 || point > 4) { setMsg("Grade point must be between 0 and 4."); return; }
+    const response = await fetch(`/api/courses/${courseId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ manual_grade_letter: edit.letter || null, manual_grade_point: point }) });
+    if (!response.ok) { setMsg("Could not save course result."); return; }
+    setMsg("Course result saved."); await load();
   };
 
   const toggleCleared = async (id: string, isCleared: boolean) => {
@@ -278,6 +289,24 @@ export default function AcademicsPage() {
                 </div>
               );
             })}
+          </div>
+        </section>
+
+        {/* Manual course results */}
+        <section className="card p-5">
+          <h2 className="mb-1 text-sm font-semibold text-slate-900">Manual Course Results</h2>
+          <p className="mb-3 text-xs text-slate-500">Enter the final letter grade and grade point for each completed course. SGPA and CGPA use credit-weighted grade points.</p>
+          <div className="space-y-2">
+            {courses.map((c) => {
+              const edit = gradeEdits[c.course_id] || { letter: c.manual_grade_letter || "", point: c.manual_grade_point == null ? "" : String(c.manual_grade_point) };
+              return <div key={c.course_id} className="grid grid-cols-1 items-center gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_90px_100px_auto]">
+                <div><p className="text-xs font-semibold text-slate-800">{c.code} · {c.title}</p><p className="text-[11px] text-slate-500">{c.semester_name} · {c.credit_hours} credits</p></div>
+                <input className="input" placeholder="Grade (A)" value={edit.letter} onChange={(e) => setGradeEdits((old) => ({ ...old, [c.course_id]: { ...edit, letter: e.target.value.toUpperCase() } }))} />
+                <input className="input" type="number" min="0" max="4" step="0.01" placeholder="GP (4.00)" value={edit.point} onChange={(e) => setGradeEdits((old) => ({ ...old, [c.course_id]: { ...edit, point: e.target.value } }))} />
+                <button className="btn-primary py-2 text-xs" onClick={() => saveCourseGrade(c.course_id)}>Save result</button>
+              </div>;
+            })}
+            {courses.length === 0 && <p className="text-xs text-slate-500">Add semesters and courses first.</p>}
           </div>
         </section>
 
