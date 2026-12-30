@@ -62,7 +62,7 @@ export default function AnalyticsPage() {
 
   const scoredCourses = data.course_performance.filter((c) => c.ca_pct !== null);
   const semBars =
-    data.transcript_semesters.length > 0 ? data.transcript_semesters : data.semester_comparison;
+    data.semester_comparison.some((s) => s.sgpa !== null) ? data.semester_comparison : data.transcript_semesters;
 
   return (
     <AppShell
