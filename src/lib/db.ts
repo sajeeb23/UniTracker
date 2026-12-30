@@ -150,7 +150,14 @@ CREATE TABLE IF NOT EXISTS manual_notices (
 );
 CREATE INDEX IF NOT EXISTS idx_notices_user_status ON manual_notices(user_id, status);
 
--- Tables prepared for Slice 3 (Result PDF Importer & Manual CGPA)
+-- Semesters typed on the Results page (may not have courses yet)
+CREATE TABLE IF NOT EXISTS result_semesters (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  UNIQUE (user_id, name)
+);
+
+-- Saved result rows
 CREATE TABLE IF NOT EXISTS transcript_snapshots (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

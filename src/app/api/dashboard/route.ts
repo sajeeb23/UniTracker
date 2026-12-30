@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId, getUserSettings } from "@/lib/context";
 import { getDb } from "@/lib/db";
+import { syncCgpa } from "@/lib/results";
 import { computeCourseMarksSummary, findNextClass, getTodayInTimezone } from "@/lib/grading";
 import type {
   Assessment,
@@ -161,6 +162,7 @@ export async function GET() {
         ) / 10
       : null;
 
+  syncCgpa(userId);
   const snap = db
     .prepare("SELECT * FROM transcript_snapshots WHERE user_id = ? AND is_active = 1")
     .get(userId) as Record<string, unknown> | undefined;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId, getUserSettings } from "@/lib/context";
 import { getDb } from "@/lib/db";
+import { syncCgpa } from "@/lib/results";
 
 export async function GET() {
   const userId = getCurrentUserId();
@@ -90,5 +91,6 @@ export async function PATCH(req: Request) {
     db.prepare(`UPDATE users SET ${updates.join(", ")} WHERE id = ?`).run(...values);
   }
 
+  syncCgpa(userId); // retake or supple rules may have changed
   return NextResponse.json(getUserSettings(userId));
 }

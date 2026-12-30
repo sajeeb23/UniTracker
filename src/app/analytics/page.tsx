@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { gpa, ResultsAnalysis, type Results } from "@/components/ResultsAnalysis";
 
 interface CoursePerf {
   course_id: string;
@@ -27,25 +28,21 @@ interface AttendanceDay {
   rate: number;
 }
 
-interface SemComp {
-  label: string;
-  total_credits: number;
-  sgpa: number | null;
-  course_count: number;
-}
-
 interface AnalyticsPayload {
   course_performance: CoursePerf[];
   weak_subjects: WeakSubject[];
   attendance_trend: AttendanceDay[];
-  semester_comparison: SemComp[];
-  transcript_semesters: SemComp[];
 }
 
 export default function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsPayload | null>(null);
+  const [results, setResults] = useState<Results | null>(null);
 
   useEffect(() => {
+    fetch("/api/results", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setResults)
+      .catch(() => {});
     fetch("/api/analytics", { cache: "no-store" })
       .then((r) => r.json())
       .then(setData)
@@ -61,8 +58,9 @@ export default function AnalyticsPage() {
   }
 
   const scoredCourses = data.course_performance.filter((c) => c.ca_pct !== null);
-  const semBars =
-    data.semester_comparison.some((s) => s.sgpa !== null) ? data.semester_comparison : data.transcript_semesters;
+  const attended = data.course_performance.reduce((n, c) => n + c.attended, 0);
+  const held = attended + data.course_performance.reduce((n, c) => n + c.missed, 0);
+  const attendance = held ? Math.round((attended / held) * 100) : null;
 
   return (
     <AppShell
@@ -70,6 +68,33 @@ export default function AnalyticsPage() {
       subtitle="Real performance charts, attendance trends, weak subjects, and semester comparisons"
     >
       <div className="space-y-5">
+        {/* Overall numbers */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {[
+            ["CGPA", gpa(results?.cgpa ?? null)],
+            ["Completed credits", String(results?.credits ?? "—")],
+            ["Courses to clear", String(results?.pending.length ?? "—")],
+            ["Attendance", attendance === null ? "—" : `${attendance}%`],
+            ["Weak subjects", String(data.weak_subjects.length)],
+          ].map(([label, value]) => (
+            <div key={label} className="card p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
+            </div>
+          ))}
+        </div>
+
+        {results && results.semesters.some((s) => s.sgpa !== null) ? (
+          <ResultsAnalysis data={results} />
+        ) : (
+          <p className="card p-5 text-sm text-slate-500">
+            <a href="/results" className="font-semibold text-blue-600 hover:underline">
+              Add your results
+            </a>{" "}
+            to see GPA, CGPA and grade graphs here.
+          </p>
+        )}
+
         {/* Weak Subjects Alert */}
         <section className="card p-5">
           <div className="mb-3 flex items-center gap-2">
@@ -102,7 +127,7 @@ export default function AnalyticsPage() {
           )}
         </section>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div>
           {/* Course Internal Performance Bar Chart */}
           <section className="card p-5">
             <h2 className="mb-4 text-sm font-semibold text-slate-900">Course Performance (%)</h2>
@@ -138,34 +163,6 @@ export default function AnalyticsPage() {
             )}
           </section>
 
-          {/* Semester SGPA Comparison */}
-          <section className="card p-5">
-            <h2 className="mb-4 text-sm font-semibold text-slate-900">
-              Semester SGPA Comparison
-            </h2>
-            {semBars.filter((s) => s.sgpa !== null).length === 0 ? (
-              <p className="py-8 text-center text-xs text-slate-400">
-                Enter final grade points in Academic Management to compare semester SGPA.
-              </p>
-            ) : (
-              <div className="flex h-44 items-end gap-4 px-2 pt-4">
-                {semBars.map((s) => {
-                  const pct = s.sgpa !== null ? Math.min(100, (s.sgpa / 4.0) * 100) : 0;
-                  return (
-                    <div key={s.label} className="flex flex-1 flex-col items-center gap-1.5">
-                      <span className="text-xs font-bold text-blue-700">
-                        {s.sgpa !== null ? s.sgpa.toFixed(2) : "—"}
-                      </span>
-                      <div className="flex h-28 w-full max-w-[52px] items-end overflow-hidden rounded-t-lg bg-slate-100">
-                        <div className="w-full rounded-t-lg bg-blue-600 transition-all" style={{ height: `${pct}%` }} />
-                      </div>
-                      <span className="truncate text-[11px] font-medium text-slate-600">{s.label}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
         </div>
 
         {/* Attendance Trend */}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId, getUserSettings } from "@/lib/context";
 import { getDb } from "@/lib/db";
+import { getResults } from "@/lib/results";
 import { computeCourseMarksSummary, findGradeForPercentage } from "@/lib/grading";
 import type { Assessment, AttendanceStatus, Course, Semester } from "@/lib/types";
 
@@ -132,52 +133,10 @@ export async function GET() {
     };
   });
 
-  // Also compute historical SGPA per semester from active committed transcript snapshot
-  const activeSnap = db
-    .prepare("SELECT * FROM transcript_snapshots WHERE user_id = ? AND is_active = 1")
-    .get(userId) as Record<string, unknown> | undefined;
-
-  let transcriptSemesters: Array<{
-    source: string;
-    label: string;
-    total_credits: number;
-    sgpa: number | null;
-    course_count: number;
-  }> = [];
-
-  if (activeSnap) {
-    const recs = db
-      .prepare(
-        `SELECT semester_label, credit_hours, grade_point, is_duplicate_suppressed, is_included_in_cgpa
-         FROM course_records WHERE user_id = ? AND snapshot_id = ?`
-      )
-      .all(userId, String(activeSnap.id)) as Array<{
-      semester_label: string;
-      credit_hours: number | null;
-      grade_point: number | null;
-      is_duplicate_suppressed: number;
-      is_included_in_cgpa: number;
-    }>;
-
-    const semBuckets = new Map<string, { ch: number; pts: number; count: number }>();
-    for (const r of recs) {
-      if (r.is_duplicate_suppressed || !r.is_included_in_cgpa || !r.credit_hours || r.grade_point === null) {
-        continue;
-      }
-      const b = semBuckets.get(r.semester_label) ?? { ch: 0, pts: 0, count: 0 };
-      b.ch += r.credit_hours;
-      b.pts += r.credit_hours * r.grade_point;
-      b.count += 1;
-      semBuckets.set(r.semester_label, b);
-    }
-    transcriptSemesters = Array.from(semBuckets.entries()).map(([label, b]) => ({
-      source: "transcript",
-      label,
-      total_credits: Math.round(b.ch * 100) / 100,
-      sgpa: b.ch > 0 ? Math.round((b.pts / b.ch) * 100) / 100 : null,
-      course_count: b.count,
-    }));
-  }
+  // Semester GPA from the results typed on the Results page
+  const transcriptSemesters = getResults(userId)
+    .semesters.filter((s) => s.sgpa !== null)
+    .map((s) => ({ source: "transcript", label: s.name, total_credits: s.credits, sgpa: s.sgpa, course_count: s.courses.length }));
 
   return NextResponse.json({
     course_performance: coursePerformance,

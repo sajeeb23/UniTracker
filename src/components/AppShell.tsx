@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Award,
   BarChart3,
   Bell,
   BookOpen,
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { href: "/routine", label: "Routine", icon: CalendarDays },
   { href: "/courses", label: "Courses", icon: BookOpen },
   { href: "/marks", label: "Marks", icon: Calculator },
+  { href: "/results", label: "Results", icon: Award },
   { href: "/academics", label: "Academics", icon: GraduationCap },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/notifications", label: "Notifications", icon: Bell },
@@ -109,7 +111,7 @@ export function AppShell({
 
       {/* Mobile Bottom Nav */}
       <nav className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 py-2 backdrop-blur lg:hidden">
-        {[NAV_ITEMS[0], NAV_ITEMS[1], NAV_ITEMS[2], NAV_ITEMS[3], NAV_ITEMS[6]].map(
+        {[NAV_ITEMS[0], NAV_ITEMS[1], NAV_ITEMS[2], NAV_ITEMS[3], NAV_ITEMS[4]].map(
           ({ href, label, icon: Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
