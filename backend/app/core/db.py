@@ -3,14 +3,14 @@ from __future__ import annotations
 from collections.abc import AsyncGenerator
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session
 
 from app.core.config import get_settings
 
@@ -58,9 +58,18 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             await session.close()
 
 
+_SET_TENANT = text("SELECT set_config('app.current_user_id', :uid, true)")
+
+
+@event.listens_for(Session, "after_begin")
+def _reapply_tenant_context(session: Session, transaction, connection) -> None:
+    # set_config above is transaction-local, so re-apply it after every commit
+    tenant_id = session.info.get("tenant_id")
+    if tenant_id:
+        connection.execute(_SET_TENANT, {"uid": tenant_id})
+
+
 async def set_tenant_context(session: AsyncSession, user_id: UUID) -> None:
-    """Apply PostgreSQL RLS tenant context for the active transaction."""
-    await session.execute(
-        text("SELECT set_config('app.current_user_id', :uid, true)"),
-        {"uid": str(user_id)},
-    )
+    """Apply PostgreSQL RLS tenant context to this session."""
+    session.info["tenant_id"] = str(user_id)
+    await session.execute(_SET_TENANT, {"uid": str(user_id)})

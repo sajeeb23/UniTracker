@@ -2,14 +2,16 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import type { TokenBundle, UserProfile } from "@unitracker/shared";
-import { api, webTokenStorage } from "@/lib/api";
+import { api, API_BASE_URL, webTokenStorage } from "@/lib/api";
 import { disableDemoMode, enableDemoMode, isDemoMode } from "@/lib/demo";
 
 interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
   demo: boolean;
+  noLogin: boolean;
   setSession: (bundle: TokenBundle) => void;
   startDemo: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -36,8 +38,30 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [demo, setDemo] = useState(false);
+  const [noLogin, setNoLogin] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
+
+  // With login switched off, the sign-in and admin screens have no purpose
+  useEffect(() => {
+    if (noLogin && /^\/(login|register|admin)(\/|$)/.test(pathname)) router.replace("/");
+  }, [noLogin, pathname, router]);
 
   const refreshUser = async () => {
+    const config = await fetch(`${API_BASE_URL}/auth/config`)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (config?.auth_disabled) {
+      disableDemoMode();
+      webTokenStorage.clearTokens();
+      setNoLogin(true);
+      try {
+        setUser(await api.get<UserProfile>("/me"));
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
     if (isDemoMode()) {
       setDemo(true);
       const me = await api.get<UserProfile>("/me");
@@ -106,7 +130,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthContext.Provider value={{ user, loading, demo, setSession, startDemo, refreshUser, logout }}>
+      <AuthContext.Provider value={{ user, loading, demo, noLogin, setSession, startDemo, refreshUser, logout }}>
         {children}
       </AuthContext.Provider>
     </QueryClientProvider>

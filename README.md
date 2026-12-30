@@ -10,6 +10,14 @@ A production-ready, multi-user, self-hostable **Web + Android-first** academic m
 - **Google Classroom Sync + Manual Notice Inbox:** Classroom OAuth (with graceful fallback for restricted institutional Workspaces) + WhatsApp/Messenger paste parser with `Needs Confirmation` inbox.
 - **Aggressive Escalation Engine:** Hybrid Android FCM + exact local alarms (`@notifee`) + Web Push (VAPID) with `Join Class` action, `Snooze 5m (Max 2)` cap, `T-72h / T-24h / T-6h / T-2h` submission escalations, and `End-of-Slot + 5m` attendance gate.
 
+## Running without login (current default)
+
+`AUTH_DISABLED=true` skips the login screen and uses a single local account (the oldest existing one, so earlier data stays visible).
+The site only listens on `127.0.0.1`. Do not put it online in this mode: anyone who can open it can read and change everything.
+Set `AUTH_DISABLED=false` to bring the login back.
+
+Class and deadline alarms fire only while the site is open in a browser tab.
+
 ## Quick Start (Self-Hosted Docker Compose)
 
 ```bash

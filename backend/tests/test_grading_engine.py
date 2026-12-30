@@ -71,7 +71,28 @@ def test_course_metrics_flags_missed_t24h_draft_check():
         SimpleNamespace(status=AttendanceStatus.missed),
     ]
     metrics = compute_course_metrics(course, assessments, logs, now=now)
-    assert metrics["earned_ca"] == 18.0
+    assert metrics["attendance_marks"] == 5.0  # 1 of 2 classes, out of 10
+    assert metrics["earned_ca"] == 23.0
+    assert metrics["has_estimates"] is True
     assert metrics["missed_t24_draft_check"] is True
     assert metrics["traffic_light"] == "danger"
     assert metrics["attendance"]["safe_skips_remaining"] == 2
+
+    # An attendance score entered by hand replaces the estimate
+    assessments[0].status = AssessmentStatus.graded
+    assessments.append(
+        SimpleNamespace(
+            id=uuid4(),
+            category=AssessmentCategory.attendance,
+            raw_score=Decimal("8"),
+            max_score=Decimal("10"),
+            weight=Decimal("10"),
+            status=AssessmentStatus.graded,
+            due_at=None,
+            draft_url=None,
+            draft_checked_at=None,
+        )
+    )
+    manual = compute_course_metrics(course, assessments, logs, now=now)
+    assert manual["earned_ca"] == 26.0
+    assert manual["has_estimates"] is False

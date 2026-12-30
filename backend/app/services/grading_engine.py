@@ -95,6 +95,25 @@ def compute_course_metrics(
     pending_ca_weight = 0.0
     missed_t24_draft_check = False
 
+    attended = sum(1 for log in attendance_logs if log.status in (AttendanceStatus.attended, AttendanceStatus.late))
+    missed = sum(1 for log in attendance_logs if log.status == AttendanceStatus.missed)
+
+    # Attendance marks are estimated from the log until a score is entered by hand
+    attendance_scored = any(a.category == AssessmentCategory.attendance and a.raw_score is not None for a in ca_items)
+    attendance_marks = None
+    if not attendance_scored and attended + missed > 0:
+        attendance_weight = float((weights.get("breakdown") or {}).get("attendance", 10))
+        attendance_marks = round(attendance_weight * attended / (attended + missed), 2)
+        earned_ca += attendance_marks
+        graded_ca_weight += attendance_weight
+        ca_items = [a for a in ca_items if a.category != AssessmentCategory.attendance]
+
+    # Any score not yet marked final ("graded") is the student's own estimate
+    has_estimates = attendance_marks is not None or any(
+        a.raw_score is not None and a.status not in (AssessmentStatus.graded, AssessmentStatus.waived)
+        for a in ca_items
+    )
+
     for a in ca_items:
         w = _to_float(a.weight)
         if a.raw_score is not None and a.status != AssessmentStatus.waived:
@@ -135,8 +154,6 @@ def compute_course_metrics(
             )
 
     # Attendance & Safe Skips Remaining
-    attended = sum(1 for log in attendance_logs if log.status in (AttendanceStatus.attended, AttendanceStatus.late))
-    missed = sum(1 for log in attendance_logs if log.status == AttendanceStatus.missed)
     pending_logs = sum(1 for log in attendance_logs if log.status == AttendanceStatus.pending)
     held_classes = attended + missed
     attendance_pct = round((attended / held_classes) * 100.0, 1) if held_classes > 0 else 100.0
@@ -197,6 +214,8 @@ def compute_course_metrics(
         "pending_ca_weight": pending_ca_weight,
         "projected_ca_pace": projected_ca_pace,
         "final_earned": final_earned,
+        "has_estimates": has_estimates,
+        "attendance_marks": attendance_marks,
         "buffer_vs_target": buffer_vs_target,
         "final_floor_a_plus": floor_a_plus,
         "final_floor_a": floor_a,

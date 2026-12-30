@@ -189,6 +189,61 @@ async def get_dashboard(
     overdue_items.sort(key=lambda x: x["due_at"])
     due_48h_items.sort(key=lambda x: x["due_at"])
 
+    # Today's scheduled slots, each with today's attendance record
+    today = local_today(current_user.timezone)
+    today_dow = python_weekday_to_sun0(today.weekday())
+    today_logs = {l.slot_id: l.status.value for l in att_logs if l.class_date == today}
+    today_classes: List[Dict[str, Any]] = []
+    for slot, course in sorted(slots_with_courses, key=lambda x: x[0].start_time):
+        if not slot.is_active or slot.day_of_week != today_dow:
+            continue
+        if (slot.effective_from and today < slot.effective_from) or (
+            slot.effective_until and today > slot.effective_until
+        ):
+            continue
+        today_classes.append(
+            {
+                "slot_id": str(slot.id),
+                "course_code": course.code,
+                "course_title": course.title,
+                "class_date": today.isoformat(),
+                "start_time": slot.start_time.strftime("%H:%M"),
+                "end_time": slot.end_time.strftime("%H:%M"),
+                "start_utc": combine_local_to_utc(today, slot.start_time, current_user.timezone).isoformat(),
+                "end_utc": combine_local_to_utc(today, slot.end_time, current_user.timezone).isoformat(),
+                "delivery_mode": slot.delivery_mode,
+                "is_lab": slot.is_lab,
+                "room_location": slot.room_location,
+                "meet_url": slot.meet_url,
+                "backup_url": slot.backup_url,
+                "attendance_status": today_logs.get(slot.id),
+            }
+        )
+
+    # Task queue: not done yet, or done and still waiting for official marks
+    tasks: List[Dict[str, Any]] = []
+    for a in assessments:
+        course = course_map.get(a.course_id)
+        if course is None or a.category.value == "attendance":
+            continue
+        if a.status in (AssessmentStatus.graded, AssessmentStatus.waived, AssessmentStatus.missed):
+            continue
+        tasks.append(
+            {
+                "id": str(a.id),
+                "course_id": str(a.course_id),
+                "course_code": course.code,
+                "category": a.category.value,
+                "title": a.title,
+                "status": a.status.value,
+                "due_at": a.due_at.isoformat() if a.due_at else None,
+                "raw_score": float(a.raw_score) if a.raw_score is not None else None,
+                "max_score": float(a.max_score),
+                "weight": float(a.weight),
+            }
+        )
+    tasks.sort(key=lambda t: (t["due_at"] is None, t["due_at"] or ""))
+
     pending_attendance_count = sum(1 for l in att_logs if l.status == AttendanceStatus.pending)
 
     # Effective CGPA badge from active committed snapshot
@@ -217,6 +272,8 @@ async def get_dashboard(
         "server_time": now.isoformat(),
         "timezone": current_user.timezone,
         "hero_class": hero_class,
+        "today_classes": today_classes,
+        "tasks": tasks,
         "command_grid": active_grid,
         "recovery_queue": recovery_queue,
         "action_queue": {

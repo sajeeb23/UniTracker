@@ -105,6 +105,11 @@ async def _issue_tokens(db: AsyncSession, user: User, device_label: str | None =
     )
 
 
+@router.get("/auth/config")
+async def auth_config():
+    return {"auth_disabled": get_settings().auth_disabled}
+
+
 @router.post("/auth/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register(payload: RegisterRequest, db: AsyncSession = Depends(get_db)):
     existing = await db.execute(select(User).where(User.email == payload.email))

@@ -237,6 +237,7 @@ class TranscriptSnapshot(Base, TimestampMixin):
     committed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     records: Mapped[List["CourseRecord"]] = relationship(
+        lazy="selectin",
         back_populates="snapshot", cascade="all, delete-orphan"
     )
 

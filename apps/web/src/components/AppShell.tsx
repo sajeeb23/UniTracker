@@ -16,9 +16,10 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { useAuth } from "@/app/providers";
+import { AlarmWatcher } from "@/components/AlarmWatcher";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Command Center", icon: LayoutDashboard },
+  { href: "/", label: "Today", icon: LayoutDashboard },
   { href: "/routine", label: "Routine & Meet", icon: CalendarClock },
   { href: "/courses", label: "Courses & Recovery", icon: BookOpen },
   { href: "/notices", label: "Notice Inbox", icon: Inbox },
@@ -30,7 +31,7 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, demo, logout } = useAuth();
+  const { user, demo, noLogin, logout } = useAuth();
 
   const handleLogout = async () => {
     await logout();
@@ -72,18 +73,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="mt-4 rounded-xl border border-blue-100 bg-white p-3">
-          <p className="truncate text-xs font-semibold text-slate-800">{user?.full_name}</p>
-          <p className="truncate text-[11px] text-slate-500">
-            ID: {user?.student_id} · {user?.timezone}
-          </p>
-          <button
-            onClick={handleLogout}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-blue-100 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-blue-50"
-          >
-            <LogOut className="h-3.5 w-3.5" /> Sign Out
-          </button>
-        </div>
+        {!noLogin && (
+          <div className="mt-4 rounded-xl border border-blue-100 bg-white p-3">
+            <p className="truncate text-xs font-semibold text-slate-800">{user?.full_name}</p>
+            <p className="truncate text-[11px] text-slate-500">
+              ID: {user?.student_id} · {user?.timezone}
+            </p>
+            <button
+              onClick={handleLogout}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-blue-100 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-blue-50"
+            >
+              <LogOut className="h-3.5 w-3.5" /> Sign Out
+            </button>
+          </div>
+        )}
       </aside>
 
       {/* Main Content */}
@@ -98,7 +101,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         )}
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</div>
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+          <AlarmWatcher />
+          {children}
+        </div>
       </main>
 
       {/* Mobile Bottom Navigation */}

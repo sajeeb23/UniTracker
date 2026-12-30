@@ -76,6 +76,8 @@ export interface CourseMetrics {
   pending_ca_weight: number;
   projected_ca_pace: number;
   final_earned: number | null;
+  has_estimates?: boolean;
+  attendance_marks?: number | null;
   buffer_vs_target: number;
   final_floor_a_plus: FinalFloor;
   final_floor_a: FinalFloor;
@@ -170,7 +172,39 @@ export interface CgpaSummary {
   retake_rule?: string;
 }
 
+export interface TodayClass {
+  slot_id: string;
+  course_code: string;
+  course_title: string;
+  class_date: string;
+  start_time: string;
+  end_time: string;
+  start_utc: string;
+  end_utc: string;
+  delivery_mode: string;
+  is_lab: boolean;
+  room_location: string | null;
+  meet_url: string | null;
+  backup_url: string | null;
+  attendance_status: "pending" | "attended" | "missed" | "late" | "cancelled" | null;
+}
+
+export interface TaskItem {
+  id: string;
+  course_id: string;
+  course_code: string;
+  category: AssessmentCategory;
+  title: string;
+  status: string;
+  due_at: string | null;
+  raw_score: number | null;
+  max_score: number;
+  weight: number;
+}
+
 export interface DashboardPayload {
+  today_classes?: TodayClass[];
+  tasks?: TaskItem[];
   server_time: string;
   timezone: string;
   hero_class: HeroClassInfo | null;

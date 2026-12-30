@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     database_sync_url: str = "postgresql+psycopg2://unitracker:unitracker_dev_change_me@localhost:5432/unitracker"
     redis_url: str = "redis://:redis_dev_change_me@localhost:6379/0"
 
+    # Temporary: run without login, everything belongs to one local user.
+    # Never enable this on a server other people can reach.
+    auth_disabled: bool = True
+
     # Security & JWT
     jwt_secret_key: str = Field(default="dev-insecure-change-me-in-production-min-32-chars", min_length=16)
     jwt_algorithm: str = "HS256"
