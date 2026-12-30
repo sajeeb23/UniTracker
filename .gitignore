@@ -1,41 +1,21 @@
-# Environment & secrets
-.env
-.env.local
-.env.*.local
-*.pem
-firebase-service-account.json
-
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-*.egg-info/
-
-# Node / JS / TS
+# Dependencies
 node_modules/
 .next/
 dist/
-build/
-.turbo/
-.expo/
 *.tsbuildinfo
+
+# Local env & secrets
+.env
+.env.local
+.env.*.local
+
+# Dynamic user database & private uploaded PDFs
+data/*.db
+data/*.db-*
+data/users/
 
 # OS / IDE
 .DS_Store
 Untitled-*
 .vscode/
 .idea/
-
-# Local uploads / temp
-tmp/
-*.pdf
-!backend/tests/fixtures/*.pdf
-
-node_modules/
-.env*
-dist/
-build/

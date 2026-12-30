@@ -38,6 +38,7 @@ def create_app() -> FastAPI:
     )
 
     prefix = settings.api_v1_prefix
+    app.include_router(admin.router, prefix=prefix)
     app.include_router(auth.router, prefix=prefix)
     app.include_router(admin.router, prefix=prefix)
     app.include_router(batches.router, prefix=prefix)
