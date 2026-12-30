@@ -69,7 +69,9 @@ export async function GET() {
       status_tone: s.status_tone,
       final_status: s.final_status,
       projected_letter: projGrade?.letter ?? null,
-      projected_gp: projGrade?.gp ?? null,
+      projected_gp: c.manual_grade_point !== null && c.manual_grade_point !== undefined ? Number(c.manual_grade_point) : projGrade?.gp ?? null,
+      manual_grade_letter: c.manual_grade_letter ?? null,
+      manual_grade_point: c.manual_grade_point ?? null,
     };
   });
 
@@ -110,11 +112,11 @@ export async function GET() {
   const liveSemComparison = semesters.map((sem) => {
     const semCourses = coursePerformance.filter((c) => c.semester_id === sem.id && !c.is_recovery);
     const totalCredits = semCourses.reduce((a, c) => a + c.credit_hours, 0);
-    const graded = semCourses.filter((c) => c.projected_gp !== null);
+    const graded = semCourses.filter((c) => c.manual_grade_point !== null && c.manual_grade_point !== undefined);
     const gradedCredits = graded.reduce((a, c) => a + c.credit_hours, 0);
     const sgpa =
       gradedCredits > 0
-        ? Math.round((graded.reduce((a, c) => a + (c.projected_gp ?? 0) * c.credit_hours, 0) / gradedCredits) * 100) /
+        ? Math.round((graded.reduce((a, c) => a + (c.manual_grade_point ?? 0) * c.credit_hours, 0) / gradedCredits) * 100) /
           100
         : null;
     return {
@@ -126,6 +128,7 @@ export async function GET() {
       total_credits: Math.round(totalCredits * 100) / 100,
       sgpa,
       course_count: semCourses.length,
+      graded_course_count: graded.length,
     };
   });
 
