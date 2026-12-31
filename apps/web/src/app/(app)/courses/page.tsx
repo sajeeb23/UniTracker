@@ -36,7 +36,9 @@ export default function CoursesPage() {
     category: "ct",
     title: "",
     max_score: "20",
-    due_at: "",
+    weight: "10",
+    predicted_score: "",
+    raw_score: "",
   });
   const [courseForm, setCourseForm] = useState({
     semester_id: "",
@@ -112,17 +114,17 @@ export default function CoursesPage() {
         course_id: assForm.course_id || activeCourses[0]?.id,
         category: assForm.category,
         title: assForm.title.trim(),
-        max_score: Number(assForm.max_score) || 20,
-        weight: Number(assForm.max_score) || 20,
-        predicted_score: null,
-        raw_score: null,
-        due_at: assForm.due_at ? new Date(assForm.due_at).toISOString() : null,
+        max_score: Number(assForm.max_score),
+        weight: Number(assForm.weight),
+        predicted_score: assForm.predicted_score !== "" ? Number(assForm.predicted_score) : null,
+        raw_score: assForm.raw_score !== "" ? Number(assForm.raw_score) : null,
       }),
     onSuccess: () => {
       setAssForm({
         ...assForm,
         title: "",
-        due_at: "",
+        predicted_score: "",
+        raw_score: "",
       });
       setShowAddAssessment(false);
       qc.invalidateQueries({ queryKey: ["assessments"] });
@@ -193,13 +195,10 @@ export default function CoursesPage() {
         </div>
       </div>
 
-      {/* Add Assessment (Schedule first, marks later) */}
+      {/* Add Assessment (CT / Assignment / Quiz with Predicted & Final Marks) */}
       {showAddAssessment && (
         <div className="card p-5">
-          <h2 className="mb-1 text-sm font-bold text-slate-900">Schedule Assessment (CT, Assignment, Quiz, Project)</h2>
-          <p className="mb-3 text-xs text-slate-500">
-            Add the date first — enter predicted and final marks inside the course after attending or submitting.
-          </p>
+          <h2 className="mb-3 text-sm font-bold text-slate-900">Add Assessment (CT, Assignment, Quiz)</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <select
               className="input"
@@ -217,11 +216,11 @@ export default function CoursesPage() {
               value={assForm.category}
               onChange={(e) => setAssForm({ ...assForm, category: e.target.value })}
             >
-              <option value="ct">CT (Test Date)</option>
-              <option value="quiz">Quiz (Test Date)</option>
-              <option value="assignment">Assignment (Due Date)</option>
-              <option value="lab_report">Lab Report (Due Date)</option>
-              <option value="presentation">Project / Pres. (Due Date)</option>
+              <option value="ct">CT</option>
+              <option value="assignment">Assignment</option>
+              <option value="quiz">Quiz</option>
+              <option value="lab_report">Lab Report</option>
+              <option value="presentation">Presentation</option>
             </select>
             <input
               className="input"
@@ -236,25 +235,35 @@ export default function CoursesPage() {
               value={assForm.max_score}
               onChange={(e) => setAssForm({ ...assForm, max_score: e.target.value })}
             />
-            <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                {["assignment", "lab_report", "presentation"].includes(assForm.category)
-                  ? "Due Date (Submission)"
-                  : "Exam / Test Date"}
-              </label>
-              <input
-                type="datetime-local"
-                className="input"
-                value={assForm.due_at}
-                onChange={(e) => setAssForm({ ...assForm, due_at: e.target.value })}
-              />
-            </div>
+            <input
+              type="number"
+              className="input"
+              placeholder="Weight out of 60 (e.g. 10)"
+              value={assForm.weight}
+              onChange={(e) => setAssForm({ ...assForm, weight: e.target.value })}
+            />
+            <input
+              type="number"
+              step="0.5"
+              className="input"
+              placeholder="Predicted Marks (e.g. 16)"
+              value={assForm.predicted_score}
+              onChange={(e) => setAssForm({ ...assForm, predicted_score: e.target.value })}
+            />
+            <input
+              type="number"
+              step="0.5"
+              className="input"
+              placeholder="Final Marks (optional, after result)"
+              value={assForm.raw_score}
+              onChange={(e) => setAssForm({ ...assForm, raw_score: e.target.value })}
+            />
             <button
               onClick={() => createAssessment.mutate()}
               disabled={!assForm.title.trim() || !activeCourses.length || createAssessment.isPending}
-              className="btn-primary self-end"
+              className="btn-primary sm:col-span-2"
             >
-              <Plus className="h-4 w-4" /> Save Schedule
+              <Plus className="h-4 w-4" /> Save Assessment
             </button>
           </div>
         </div>
