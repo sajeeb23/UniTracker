@@ -53,7 +53,7 @@ function Bars({ items, max }: { items: { label: string; value: number | null; te
   );
 }
 
-export function CgpaTrend({ semesters, target }: { semesters: Semester[]; target: number | null }) {
+function CgpaTrend({ semesters, target }: { semesters: Semester[]; target: number | null }) {
   const points = semesters.filter((s) => s.cgpa !== null);
   const x = (i: number) => (points.length === 1 ? 160 : 20 + (i * 280) / (points.length - 1));
   const y = (value: number) => 130 - (value / 4) * 110;
