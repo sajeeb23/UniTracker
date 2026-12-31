@@ -833,6 +833,22 @@ export function handleDemoRequest<T>(method: string, path: string, body?: unknow
     DEMO_ASSESSMENTS.push(item);
     return item as T;
   }
+  if (cleanPath.startsWith("/assessments/") && method === "PATCH") {
+    const aid = cleanPath.split("/")[2];
+    const item = DEMO_ASSESSMENTS.find((a) => a.id === aid);
+    if (item && body && typeof body === "object") {
+      const b = body as Partial<DemoAssessment>;
+      if (b.status !== undefined) item.status = b.status;
+      if (b.max_score !== undefined) item.max_score = b.max_score;
+      if (b.raw_score !== undefined) item.raw_score = b.raw_score;
+      if (b.predicted_score !== undefined) item.predicted_score = b.predicted_score;
+      if (b.post_mortem_tag !== undefined) item.post_mortem_tag = b.post_mortem_tag;
+      if (b.status === "missed" && b.raw_score === undefined) {
+        item.raw_score = 0;
+      }
+    }
+    return (item ?? { ok: true }) as T;
+  }
   if (cleanPath.startsWith("/assessments/") && method === "DELETE") {
     const aid = cleanPath.split("/")[2];
     const idx = DEMO_ASSESSMENTS.findIndex((a) => a.id === aid);
@@ -845,6 +861,28 @@ export function handleDemoRequest<T>(method: string, path: string, body?: unknow
   }
   if (cleanPath === "/routine-slots") return DEMO_SLOTS as T;
   if (cleanPath === "/attendance/pending") return demoPendingAtt as T;
+  if (cleanPath === "/attendance/by-date") {
+    const match = path.match(/date=(\d{4}-\d{2}-\d{2})/);
+    const dateStr = match?.[1] ?? new Date().toISOString().slice(0, 10);
+    const dow = new Date(`${dateStr}T12:00:00`).getDay();
+    const slots = DEMO_SLOTS.filter((s) => s.day_of_week === dow);
+    return slots.map((s) => ({
+      slot_id: s.id,
+      course_code: s.course_code,
+      course_title: s.course_title,
+      class_date: dateStr,
+      start_time: s.start_time.slice(0, 5),
+      end_time: s.end_time.slice(0, 5),
+      start_utc: `${dateStr}T${s.start_time}`,
+      end_utc: `${dateStr}T${s.end_time}`,
+      delivery_mode: s.delivery_mode,
+      is_lab: s.is_lab,
+      room_location: s.room_location,
+      meet_url: s.meet_url,
+      backup_url: s.backup_url,
+      attendance_status: demoTodayStatus[`${s.id}:${dateStr}`] ?? "pending",
+    })) as T;
+  }
   if (cleanPath === "/attendance/log" && method === "POST") {
     const b = body as { slot_id?: string; class_date?: string; status?: "pending" | "attended" | "missed" | "cancelled" } | undefined;
     const slot = DEMO_SLOTS.find((s) => s.id === b?.slot_id);

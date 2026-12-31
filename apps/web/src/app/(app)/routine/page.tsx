@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ExternalLink, Plus, ShieldCheck, Video } from "lucide-react";
 import { DAY_LABELS } from "@unitracker/shared";
 import { api } from "@/lib/api";
+import { formatTime12h } from "@/lib/time";
 
 interface SlotItem {
   id: string;
@@ -131,7 +132,7 @@ export default function RoutinePage() {
             {pendingAtt.map((p) => (
               <div key={p.log_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-4 py-3">
                 <span className="text-sm text-slate-900">
-                  <strong>{p.course_code}</strong> · {p.class_date} ({p.start_time}–{p.end_time})
+                  <strong>{p.course_code}</strong> · {p.class_date} ({formatTime12h(p.start_time)}–{formatTime12h(p.end_time)})
                 </span>
                 <div className="flex gap-2">
                   <button
@@ -283,7 +284,7 @@ export default function RoutinePage() {
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="rounded-lg bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-700">
-                  {DAY_LABELS[slot.day_of_week]} · {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}
+                  {DAY_LABELS[slot.day_of_week]} · {formatTime12h(slot.start_time)}–{formatTime12h(slot.end_time)}
                 </span>
                 <span
                   className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
@@ -294,10 +295,12 @@ export default function RoutinePage() {
                 </span>
               </div>
 
-              <p className="mt-3 text-lg font-extrabold tracking-tight text-slate-900">
+              <p className="mt-3 text-xs font-bold uppercase tracking-wider text-blue-600">
                 {slot.course_code}
               </p>
-              <p className="mt-0.5 text-sm font-medium text-slate-600">{slot.course_title}</p>
+              <p className="mt-1 text-lg font-extrabold tracking-tight text-slate-900">
+                {slot.course_title}
+              </p>
 
               {slot.room_location && (
                 <p className="mt-2 text-xs font-medium text-slate-500">Room: {slot.room_location}</p>

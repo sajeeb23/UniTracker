@@ -11,6 +11,9 @@ import {
   type PostMortemTag,
 } from "@unitracker/shared";
 import { api } from "@/lib/api";
+import { formatDateTime12h } from "@/lib/time";
+
+const SUBMISSION_TYPES = new Set(["assignment", "lab_report", "presentation", "project"]);
 
 interface AssessmentRow {
   id: string;
@@ -43,10 +46,9 @@ export default function CourseDetailPage() {
     category: "ct" as AssessmentCategory,
     title: "",
     max_score: "20",
-    predicted_score: "",
-    raw_score: "",
     due_at: "",
   });
+  const [markDrafts, setMarkDrafts] = useState<Record<string, { predicted: string; final: string }>>({});
 
   const { data: course } = useQuery({
     queryKey: ["course", id],
@@ -64,17 +66,34 @@ export default function CourseDetailPage() {
         course_id: id,
         category: form.category,
         title: form.title,
-        max_score: Number(form.max_score),
-        weight: Number(form.max_score),
-        predicted_score: form.predicted_score !== "" ? Number(form.predicted_score) : null,
-        raw_score: form.raw_score !== "" ? Number(form.raw_score) : null,
+        max_score: Number(form.max_score) || 20,
+        weight: Number(form.max_score) || 20,
+        predicted_score: null,
+        raw_score: null,
         due_at: form.due_at ? new Date(form.due_at).toISOString() : null,
       }),
     onSuccess: () => {
-      setForm({ ...form, title: "", predicted_score: "", raw_score: "", due_at: "" });
+      setForm({ ...form, title: "", due_at: "" });
       qc.invalidateQueries({ queryKey: ["assessments", id] });
       qc.invalidateQueries({ queryKey: ["assessments"] });
       qc.invalidateQueries({ queryKey: ["course", id] });
+      qc.invalidateQueries({ queryKey: ["courses"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+
+  const saveMarks = useMutation({
+    mutationFn: ({ aid, predicted, finalScore }: { aid: string; predicted: string; finalScore: string }) =>
+      api.patch(`/assessments/${aid}`, {
+        predicted_score: predicted !== "" ? Number(predicted) : null,
+        raw_score: finalScore !== "" ? Number(finalScore) : null,
+        status: finalScore !== "" ? "graded" : predicted !== "" ? "submitted" : undefined,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["assessments", id] });
+      qc.invalidateQueries({ queryKey: ["assessments"] });
+      qc.invalidateQueries({ queryKey: ["course", id] });
+      qc.invalidateQueries({ queryKey: ["courses"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
@@ -168,21 +187,24 @@ export default function CourseDetailPage() {
         </div>
       </div>
 
-      {/* Add Assessment */}
+      {/* Add Assessment (Schedule first, marks later) */}
       <div className="card p-5">
-        <h2 className="mb-3 text-sm font-bold text-slate-900">Add CT / Quiz / Assignment / Lab</h2>
+        <h2 className="mb-1 text-sm font-bold text-slate-900">Schedule CT / Assignment / Quiz / Project</h2>
+        <p className="mb-3 text-xs text-slate-500">
+          Add the date first — you can enter your predicted and final marks after attending or submitting.
+        </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
           <select
             className="input"
             value={form.category}
             onChange={(e) => setForm({ ...form, category: e.target.value as AssessmentCategory })}
           >
-            <option value="ct">CT</option>
-            <option value="quiz">Quiz</option>
-            <option value="assignment">Assignment</option>
-            <option value="attendance">Attendance</option>
+            <option value="ct">CT (Test Date)</option>
+            <option value="quiz">Quiz (Test Date)</option>
+            <option value="assignment">Assignment (Due Date)</option>
+            <option value="lab_report">Lab Report (Due Date)</option>
+            <option value="presentation">Project / Pres. (Due Date)</option>
             <option value="lab_performance">Lab Perf</option>
-            <option value="lab_report">Lab Report</option>
             <option value="viva">Viva</option>
             <option value="final">Final (40)</option>
           </select>
@@ -199,34 +221,23 @@ export default function CourseDetailPage() {
             value={form.max_score}
             onChange={(e) => setForm({ ...form, max_score: e.target.value })}
           />
-          <input
-            className="input"
-            type="number"
-            step="0.5"
-            placeholder="Predicted Marks"
-            value={form.predicted_score}
-            onChange={(e) => setForm({ ...form, predicted_score: e.target.value })}
-          />
-          <input
-            className="input"
-            type="number"
-            step="0.5"
-            placeholder="Final Marks (opt)"
-            value={form.raw_score}
-            onChange={(e) => setForm({ ...form, raw_score: e.target.value })}
-          />
-          <input
-            className="input sm:col-span-4"
-            type="datetime-local"
-            value={form.due_at}
-            onChange={(e) => setForm({ ...form, due_at: e.target.value })}
-          />
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              {SUBMISSION_TYPES.has(form.category) ? "Due Date (Submission)" : "Exam / Test Date"}
+            </label>
+            <input
+              className="input"
+              type="datetime-local"
+              value={form.due_at}
+              onChange={(e) => setForm({ ...form, due_at: e.target.value })}
+            />
+          </div>
           <button
             onClick={() => addAssessment.mutate()}
             disabled={!form.title.trim()}
-            className="btn-primary sm:col-span-2"
+            className="btn-primary sm:col-span-6"
           >
-            <Plus className="h-4 w-4" /> Add Assessment
+            <Plus className="h-4 w-4" /> Add {SUBMISSION_TYPES.has(form.category) ? "Submission" : "Test"} Schedule
           </button>
         </div>
       </div>
@@ -235,6 +246,11 @@ export default function CourseDetailPage() {
       <div className="space-y-3">
         {assessments.map((a) => {
           const lostMarks = a.raw_score !== null && Number(a.raw_score) < Number(a.max_score);
+          const isSub = SUBMISSION_TYPES.has(a.category);
+          const draft = markDrafts[a.id] ?? {
+            predicted: a.predicted_score != null ? String(a.predicted_score) : "",
+            final: a.raw_score != null ? String(a.raw_score) : "",
+          };
           return (
             <div key={a.id} className="card p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -247,7 +263,9 @@ export default function CourseDetailPage() {
                     Total Marks: {a.max_score} · Status: {a.status}
                     {a.predicted_score != null ? ` · Predicted: ${a.predicted_score}/${a.max_score}` : ""}
                     {a.raw_score !== null ? ` · Final: ${a.raw_score}/${a.max_score}` : ""}
-                    {a.due_at ? ` · Due: ${new Date(a.due_at).toLocaleString()}` : ""}
+                    {a.due_at
+                      ? ` · ${isSub ? "Due" : "Test Date"}: ${formatDateTime12h(a.due_at)}`
+                      : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -257,7 +275,7 @@ export default function CourseDetailPage() {
                         Draft Checked
                       </button>
                       <button onClick={() => submitItem.mutate(a.id)} className="btn-primary text-xs">
-                        <Check className="h-3.5 w-3.5" /> Submit
+                        <Check className="h-3.5 w-3.5" /> {isSub ? "Submit" : "Attended"}
                       </button>
                     </>
                   )}
@@ -270,6 +288,45 @@ export default function CourseDetailPage() {
                     <Trash2 className="h-3.5 w-3.5" /> Remove
                   </button>
                 </div>
+              </div>
+
+              {/* Enter / Update Predicted & Final Marks after taking CT or submitting */}
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs">
+                <span className="font-medium text-slate-600">Marks (/{a.max_score}):</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max={a.max_score}
+                  placeholder="Predicted"
+                  className="input !w-28 py-1 text-xs"
+                  value={draft.predicted}
+                  onChange={(e) =>
+                    setMarkDrafts({ ...markDrafts, [a.id]: { ...draft, predicted: e.target.value } })
+                  }
+                />
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max={a.max_score}
+                  placeholder="Final (opt)"
+                  className="input !w-28 py-1 text-xs"
+                  value={draft.final}
+                  onChange={(e) =>
+                    setMarkDrafts({ ...markDrafts, [a.id]: { ...draft, final: e.target.value } })
+                  }
+                />
+                <button
+                  type="button"
+                  disabled={saveMarks.isPending}
+                  onClick={() =>
+                    saveMarks.mutate({ aid: a.id, predicted: draft.predicted, finalScore: draft.final })
+                  }
+                  className="btn-secondary py-1 text-xs"
+                >
+                  Save Marks
+                </button>
               </div>
 
               {lostMarks && (

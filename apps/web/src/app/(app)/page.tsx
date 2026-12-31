@@ -9,7 +9,6 @@ import type { DashboardPayload } from "@unitracker/shared";
 import { api } from "@/lib/api";
 import { TodayClasses } from "@/components/dashboard/TodayClasses";
 import { TaskQueue } from "@/components/dashboard/TaskQueue";
-import { Performance } from "@/components/dashboard/Performance";
 
 function DashboardContent() {
   const qc = useQueryClient();
@@ -98,7 +97,52 @@ function DashboardContent() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <TaskQueue tasks={data.tasks ?? []} courses={courses} />
-        <Performance courses={courses} />
+        <section className="card p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700">
+              Attendance &amp; Safe Skips (10 Marks)
+            </h2>
+            <Link href="/courses" className="text-xs font-semibold text-blue-600 hover:underline">
+              Open Courses →
+            </Link>
+          </div>
+          {data.command_grid.length === 0 ? (
+            <p className="text-sm text-slate-500">No active courses yet.</p>
+          ) : (
+            <ul className="space-y-2.5">
+              {data.command_grid.map((c) => {
+                const attMarks = (c.attendance.attendance_pct / 100) * 10;
+                const low = c.attendance.attendance_pct < 75 || c.attendance.safe_skips_remaining <= 1;
+                return (
+                  <li
+                    key={c.course_id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-blue-100 px-3 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <Link
+                        href={`/courses/${c.course_id}`}
+                        className="block truncate font-semibold text-slate-900 hover:underline"
+                      >
+                        {c.title}
+                      </Link>
+                      <span className="text-[11px] font-medium text-blue-600">
+                        {c.code} · {c.attendance.attended}/{c.attendance.held_classes} classes
+                      </span>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className={`font-bold ${low ? "text-rose-600" : "text-emerald-700"}`}>
+                        {attMarks.toFixed(1)}/10 ({c.attendance.attendance_pct.toFixed(0)}%)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {c.attendance.safe_skips_remaining} skips left
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   );

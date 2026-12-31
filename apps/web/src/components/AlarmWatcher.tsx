@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell, Video } from "lucide-react";
 import type { DashboardPayload } from "@unitracker/shared";
 import { api } from "@/lib/api";
+import { formatTime12h } from "@/lib/time";
 
 const SNOOZE_MS = 5 * 60_000;
 const MAX_SNOOZES = 2;
@@ -50,7 +51,7 @@ export function AlarmWatcher() {
       if (!c.attendance_status && now >= start - lead * 60_000 && now < Date.parse(c.end_utc)) {
         due.push({
           key: `class:${c.slot_id}:${c.class_date}`,
-          text: `${c.course_code} ${now < start ? "starts at" : "started at"} ${c.start_time}`,
+          text: `${c.course_code} ${now < start ? "starts at" : "started at"} ${formatTime12h(c.start_time)}`,
           url: c.meet_url,
         });
       }

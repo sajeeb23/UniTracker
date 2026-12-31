@@ -109,9 +109,11 @@ export default function CurrentSemesterAnalyticsPage() {
               const projPct = Math.min(100, (c.projected_ca_pace / Math.max(c.ca_weight, 1)) * 100);
               return (
                 <div key={c.course_id}>
-                  <div className="mb-1 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-800">{c.code}</span>
-                    <span className="text-slate-600">
+                  <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate font-semibold text-slate-900">
+                      {c.title} <span className="text-[11px] font-medium text-blue-600">{c.code}</span>
+                    </span>
+                    <span className="shrink-0 text-slate-600">
                       <strong>{c.earned_ca.toFixed(1)}</strong> earned ·{" "}
                       <span className="text-blue-700">{c.projected_ca_pace.toFixed(1)}</span> exp / {c.ca_weight}
                     </span>
@@ -143,9 +145,10 @@ export default function CurrentSemesterAnalyticsPage() {
           <div className="space-y-3">
             {courses.map((c) => (
               <div key={c.course_id}>
-                <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-800">
-                    {c.code}{" "}
+                <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate font-semibold text-slate-900">
+                    {c.title}{" "}
+                    <span className="text-[11px] font-medium text-blue-600">{c.code}</span>{" "}
                     <span className="font-normal text-slate-500">
                       ({c.attendance.attended}/{c.attendance.held_classes} held)
                     </span>
@@ -186,15 +189,15 @@ export default function CurrentSemesterAnalyticsPage() {
               <div key={c.course_id} className="card p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
+                      {c.code} · {c.credit_hours} cr · {c.type.toUpperCase()}
+                    </p>
                     <Link
                       href={`/courses/${c.course_id}`}
-                      className="text-base font-bold text-slate-900 hover:underline"
+                      className="mt-0.5 block text-base font-bold text-slate-900 hover:underline"
                     >
-                      {c.code} · {c.title}
+                      {c.title}
                     </Link>
-                    <p className="text-xs text-slate-500">
-                      {c.credit_hours} cr · {c.type.toUpperCase()}
-                    </p>
                   </div>
                   <span
                     className={clsx(
