@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/context";
+import { activeCourse } from "@/lib/active";
 import { getDb, newId } from "@/lib/db";
 
 export async function GET() {
@@ -10,7 +11,7 @@ export async function GET() {
       `SELECT rs.*, c.code AS course_code, c.title AS course_title, c.type AS course_type
        FROM routine_slots rs
        JOIN courses c ON c.id = rs.course_id
-       WHERE rs.user_id = ? AND rs.is_active = 1
+       WHERE rs.user_id = ? AND rs.is_active = 1 AND ${activeCourse("c")}
        ORDER BY rs.day_of_week ASC, rs.start_time ASC`
     )
     .all(userId) as Record<string, unknown>[];

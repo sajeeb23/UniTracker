@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmDialog, type Confirm } from "@/components/ConfirmDialog";
 import React, { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Drawer } from "@/components/Drawer";
@@ -64,8 +65,8 @@ export function CourseManagerDrawer({
     setSemesters(s);
     setCourses(c);
     setSlots(r);
-    if (!courseForm.semester_id && s[0]?.id) {
-      setCourseForm((prev) => ({ ...prev, semester_id: s[0].id }));
+    if (!courseForm.semester_id && s.some((x: Semester) => !x.is_archived)) {
+      setCourseForm((prev) => ({ ...prev, semester_id: s.find((x: Semester) => !x.is_archived)?.id ?? "" }));
     }
     if (!slotForm.course_id && c[0]?.id) {
       setSlotForm((prev) => ({ ...prev, course_id: c[0].id }));
@@ -106,11 +107,13 @@ export function CourseManagerDrawer({
     await fetch(`/api/semesters/${sem.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ is_archived: !sem.is_archived, status: sem.is_archived ? "active" : "archived" }),
+      body: JSON.stringify({ is_archived: !sem.is_archived, ...(sem.status === "archived" ? { status: "completed" } : {}) }),
     });
     await loadAll();
     await onChanged();
   };
+
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
 
   const deleteSemester = async (id: string) => {
     await fetch(`/api/semesters/${id}`, { method: "DELETE" });
@@ -119,7 +122,7 @@ export function CourseManagerDrawer({
   };
 
   const addCourse = async () => {
-    const semId = courseForm.semester_id || semesters[0]?.id;
+    const semId = courseForm.semester_id || semesters.find((s) => !s.is_archived)?.id;
     if (!semId || !courseForm.code.trim() || !courseForm.title.trim()) return;
     await fetch("/api/courses", {
       method: "POST",
@@ -251,7 +254,15 @@ export function CourseManagerDrawer({
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => archiveSemester(s)} className="btn-ghost text-xs">
+                  <button onClick={() =>
+                    s.is_archived
+                      ? archiveSemester(s)
+                      : setConfirm({
+                          title: `Move ${s.name} to Past?`,
+                          message: "Its courses leave the dashboard, routine and analytics. You can restore it later from Courses.",
+                          action: () => archiveSemester(s),
+                        })
+                  } className="btn-ghost text-xs">
                     {s.is_archived ? "Restore" : "Archive"}
                   </button>
                   <button onClick={() => deleteSemester(s.id)} className="p-1.5 text-slate-400 hover:text-rose-500">
@@ -272,7 +283,7 @@ export function CourseManagerDrawer({
               value={courseForm.semester_id}
               onChange={(e) => setCourseForm({ ...courseForm, semester_id: e.target.value })}
             >
-              {semesters.map((s) => (
+              {semesters.filter((s) => !s.is_archived).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
@@ -459,6 +470,7 @@ export function CourseManagerDrawer({
           </div>
         </div>
       )}
+      <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />
     </Drawer>
   );
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId, getUserSettings } from "@/lib/context";
+import { activeCourse } from "@/lib/active";
 import { getDb } from "@/lib/db";
 import {
   computeCategoryProgress,
@@ -21,10 +22,10 @@ export async function GET(req: Request) {
 
   const rawCourses = semesterId
     ? (db
-        .prepare("SELECT * FROM courses WHERE user_id = ? AND semester_id = ? AND is_archived = 0 ORDER BY code ASC")
+        .prepare(`SELECT * FROM courses WHERE user_id = ? AND semester_id = ? AND ${activeCourse("courses")} ORDER BY code ASC`)
         .all(userId, semesterId) as Record<string, unknown>[])
     : (db
-        .prepare("SELECT * FROM courses WHERE user_id = ? AND is_archived = 0 ORDER BY code ASC")
+        .prepare(`SELECT * FROM courses WHERE user_id = ? AND ${activeCourse("courses")} ORDER BY code ASC`)
         .all(userId) as Record<string, unknown>[]);
 
   const courses: Course[] = rawCourses.map((r) => ({

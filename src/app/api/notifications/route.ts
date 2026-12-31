@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId, getUserSettings } from "@/lib/context";
+import { activeCourse, VISIBLE_ALERT } from "@/lib/active";
 import { getDb, newId } from "@/lib/db";
 import { getTodayInTimezone } from "@/lib/grading";
 
@@ -22,7 +23,7 @@ function syncUpcomingEscalations(userId: string) {
     .prepare(
       `SELECT rs.*, c.code AS course_code, c.title AS course_title
        FROM routine_slots rs JOIN courses c ON c.id = rs.course_id
-       WHERE rs.user_id = ? AND rs.is_active = 1 AND rs.day_of_week IN (?, ?)`
+       WHERE rs.user_id = ? AND rs.is_active = 1 AND rs.day_of_week IN (?, ?) AND ${activeCourse("c")}`
     )
     .all(userId, todayWeekday, tomorrowWeekday) as Array<Record<string, unknown>>;
 
@@ -51,7 +52,7 @@ function syncUpcomingEscalations(userId: string) {
       `SELECT al.id, al.class_date, al.reason, c.code AS course_code, c.title AS course_title, c.max_absences,
               (SELECT COUNT(*) FROM attendance_logs x WHERE x.user_id = al.user_id AND x.course_id = al.course_id AND x.status = 'missed') AS total_missed
        FROM attendance_logs al JOIN courses c ON c.id = al.course_id
-       WHERE al.user_id = ? AND al.status = 'missed'
+       WHERE al.user_id = ? AND al.status = 'missed' AND ${activeCourse("c")}
        ORDER BY al.class_date DESC LIMIT 20`
     )
     .all(userId) as Array<Record<string, unknown>>;
@@ -82,7 +83,7 @@ function syncUpcomingEscalations(userId: string) {
     .prepare(
       `SELECT a.*, c.code AS course_code FROM assessments a
        JOIN courses c ON c.id = a.course_id
-       WHERE a.user_id = ? AND a.status NOT IN ('submitted','verified','graded')`
+       WHERE a.user_id = ? AND a.status NOT IN ('submitted','verified','graded') AND ${activeCourse("c")}`
     )
     .all(userId) as Array<Record<string, unknown>>;
 
@@ -143,7 +144,7 @@ export async function GET() {
   const logs = db
     .prepare(
       `SELECT * FROM notification_logs
-       WHERE user_id = ? AND state != 'cancelled'
+       WHERE user_id = ? AND state != 'cancelled' AND ${VISIBLE_ALERT}
        ORDER BY CASE WHEN state IN ('scheduled','snoozed') THEN 0 ELSE 1 END, scheduled_for ASC LIMIT 80`
     )
     .all(userId);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId, getUserSettings } from "@/lib/context";
+import { activeCourse } from "@/lib/active";
 import { getDb } from "@/lib/db";
 import { getResults } from "@/lib/results";
 import { computeCourseMarksSummary, findGradeForPercentage } from "@/lib/grading";
@@ -15,7 +16,7 @@ export async function GET() {
     .all(userId) as unknown as Semester[];
 
   const rawCourses = db
-    .prepare("SELECT * FROM courses WHERE user_id = ? AND is_archived = 0")
+    .prepare(`SELECT * FROM courses WHERE user_id = ? AND ${activeCourse("courses")}`)
     .all(userId) as Record<string, unknown>[];
   const courses: Course[] = rawCourses.map((r) => ({
     ...(r as unknown as Course),
@@ -99,7 +100,8 @@ export async function GET() {
 
   // Attendance trend grouped by date (chronological)
   const byDate = new Map<string, { date: string; attended: number; missed: number }>();
-  for (const r of attRows) {
+  const activeCourseIds = new Set(courses.map((c) => c.id));
+  for (const r of attRows.filter((row) => activeCourseIds.has(row.course_id))) {
     if (r.status === "pending") continue;
     const item = byDate.get(r.class_date) ?? { date: r.class_date, attended: 0, missed: 0 };
     if (r.status === "attended") item.attended += 1;

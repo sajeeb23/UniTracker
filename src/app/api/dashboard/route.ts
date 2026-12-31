@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId, getUserSettings } from "@/lib/context";
+import { activeCourse, VISIBLE_ALERT } from "@/lib/active";
 import { getDb } from "@/lib/db";
 import { syncCgpa } from "@/lib/results";
 import { computeCourseMarksSummary, findNextClass, getTodayInTimezone } from "@/lib/grading";
@@ -29,7 +30,7 @@ export async function GET() {
   const activeSemester = semesters.find((s) => s.status === "active") ?? semesters[0] ?? null;
 
   const rawCourses = db
-    .prepare("SELECT * FROM courses WHERE user_id = ? AND is_archived = 0 ORDER BY code ASC")
+    .prepare(`SELECT * FROM courses WHERE user_id = ? AND ${activeCourse("courses")} ORDER BY code ASC`)
     .all(userId) as Record<string, unknown>[];
 
   const courses: Course[] = rawCourses.map((r) => ({
@@ -43,7 +44,7 @@ export async function GET() {
     .prepare(
       `SELECT a.*, c.code AS course_code FROM assessments a
        JOIN courses c ON c.id = a.course_id
-       WHERE a.user_id = ? ORDER BY a.due_at IS NULL, a.due_at ASC`
+       WHERE a.user_id = ? AND ${activeCourse("c")} ORDER BY a.due_at IS NULL, a.due_at ASC`
     )
     .all(userId) as Record<string, unknown>[];
 
@@ -53,7 +54,10 @@ export async function GET() {
   }));
 
   const attendanceRows = db
-    .prepare("SELECT course_id, slot_id, class_date, status FROM attendance_logs WHERE user_id = ?")
+    .prepare(
+      `SELECT course_id, slot_id, class_date, status FROM attendance_logs
+       WHERE user_id = ? AND course_id IN (SELECT id FROM courses WHERE ${activeCourse("courses")})`
+    )
     .all(userId) as Array<{
     course_id: string;
     slot_id: string;
@@ -106,7 +110,7 @@ export async function GET() {
       `SELECT rs.*, c.code AS course_code, c.title AS course_title, c.type AS course_type
        FROM routine_slots rs
        JOIN courses c ON c.id = rs.course_id
-       WHERE rs.user_id = ? AND rs.is_active = 1
+       WHERE rs.user_id = ? AND rs.is_active = 1 AND ${activeCourse("c")}
        ORDER BY rs.day_of_week ASC, rs.start_time ASC`
     )
     .all(userId) as unknown as RoutineSlot[];
@@ -203,13 +207,13 @@ export async function GET() {
     ((
       db
         .prepare(
-          "SELECT COUNT(*) AS c FROM notification_logs WHERE user_id = ? AND state IN ('scheduled','snoozed')"
+          `SELECT COUNT(*) AS c FROM notification_logs WHERE user_id = ? AND state IN ('scheduled','snoozed') AND ${VISIBLE_ALERT}`
         )
         .get(userId) as { c: number }
     )?.c || 0) + pendingNotices.length;
 
   const response: DashboardResponse = {
-    needs_onboarding: courses.length === 0,
+    needs_onboarding: !db.prepare("SELECT 1 FROM courses WHERE user_id = ? LIMIT 1").get(userId),
     today_date: todayDate,
     today_weekday: todayWeekday,
     timezone: settings.timezone,

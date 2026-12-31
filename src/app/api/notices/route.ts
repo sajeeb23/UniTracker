@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId, getUserSettings } from "@/lib/context";
+import { activeCourse } from "@/lib/active";
 import { getDb, newId } from "@/lib/db";
 import { parseAnnouncement } from "@/lib/notice-parser";
 import type { Course } from "@/lib/types";
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
     : "whatsapp";
 
   const courses = db
-    .prepare("SELECT id, code, title FROM courses WHERE user_id = ? AND is_archived = 0")
+    .prepare(`SELECT id, code, title FROM courses WHERE user_id = ? AND ${activeCourse("courses")}`)
     .all(userId) as Pick<Course, "id" | "code" | "title">[];
 
   const knownCats = settings.default_categories.map((c) => c.name);
