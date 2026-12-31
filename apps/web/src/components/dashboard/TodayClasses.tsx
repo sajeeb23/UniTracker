@@ -12,7 +12,7 @@ import { LEAD_KEY } from "@/components/AlarmWatcher";
 const CHOICES = [
   { status: "attended", label: "Attended", on: "bg-emerald-600 text-white border-emerald-600" },
   { status: "missed", label: "Missed", on: "bg-rose-600 text-white border-rose-600" },
-  { status: "late", label: "Late", on: "bg-amber-500 text-white border-amber-500" },
+  { status: "cancelled", label: "Canceled", on: "bg-slate-600 text-white border-slate-600" },
 ] as const;
 
 export function TodayClasses({ data }: { data: DashboardPayload }) {
@@ -89,7 +89,6 @@ export function TodayClasses({ data }: { data: DashboardPayload }) {
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {classes.map((c) => {
-            const started = Date.now() >= Date.parse(c.start_utc);
             const ended = Date.now() >= Date.parse(c.end_utc);
             const unlogged = !c.attendance_status || c.attendance_status === "pending";
             return (
@@ -121,20 +120,25 @@ export function TodayClasses({ data }: { data: DashboardPayload }) {
                     <span />
                   )}
                   <div className="flex gap-1">
-                    {CHOICES.map((choice) => (
-                      <button
-                        key={choice.status}
-                        disabled={!started || log.isPending}
-                        aria-pressed={c.attendance_status === choice.status}
-                        onClick={() => log.mutate({ c, status: choice.status })}
-                        className={clsx(
-                          "rounded-lg border px-2 py-1 text-xs font-medium disabled:opacity-40",
-                          c.attendance_status === choice.status ? choice.on : "border-blue-100 text-slate-600"
-                        )}
-                      >
-                        {choice.label}
-                      </button>
-                    ))}
+                    {CHOICES.map((choice) => {
+                      const active = c.attendance_status === choice.status;
+                      const nextStatus = active ? "pending" : choice.status;
+                      return (
+                        <button
+                          key={choice.status}
+                          disabled={log.isPending}
+                          aria-pressed={active}
+                          title={active ? `Click to undo ${choice.label}` : `Mark as ${choice.label}`}
+                          onClick={() => log.mutate({ c, status: nextStatus })}
+                          className={clsx(
+                            "rounded-lg border px-2 py-1 text-xs font-medium disabled:opacity-40",
+                            active ? choice.on : "border-blue-100 text-slate-600 hover:bg-blue-50"
+                          )}
+                        >
+                          {choice.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

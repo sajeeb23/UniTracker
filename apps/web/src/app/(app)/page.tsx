@@ -54,7 +54,7 @@ function DashboardContent() {
         <div className="flex flex-wrap items-center gap-2">
           {cgpa && (
             <Link
-              href="/transcripts"
+              href="/analytics/varsity"
               className="inline-flex items-center gap-2 rounded-xl border border-blue-100 bg-white px-3 py-2 text-xs font-semibold"
             >
               <span>CGPA: {cgpa.effective_cgpa?.toFixed(2) ?? "—"}</span>
