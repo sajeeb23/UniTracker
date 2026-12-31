@@ -48,7 +48,7 @@ export default function AcademicsPage() {
       fetch("/api/cgpa").then((r) => r.json()),
       fetch("/api/settings").then((r) => r.json()),
     ]);
-    setSemesters(sems.filter((s: Semester) => !s.is_archived));
+    setSemesters(sems);
     setSemStats(analytics.semester_comparison || []);
     setCourses(tracker.courses || []);
     setCgpa(cg);

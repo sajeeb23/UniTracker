@@ -5,8 +5,6 @@ import { ExternalLink, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { CourseDetailDrawer } from "@/components/CourseDetailDrawer";
 import { CourseManagerDrawer } from "@/components/CourseManagerDrawer";
-import { ConfirmDialog, type Confirm } from "@/components/ConfirmDialog";
-import { ArchivedSection } from "@/components/ArchivedSection";
 import type { CourseTrackerItem, Semester, UserSettings } from "@/lib/types";
 
 export default function CourseTrackerPage() {
@@ -16,8 +14,6 @@ export default function CourseTrackerPage() {
   const [filterSem, setFilterSem] = useState<string>("");
   const [selected, setSelected] = useState<CourseTrackerItem | null>(null);
   const [showManager, setShowManager] = useState(false);
-
-  const [confirm, setConfirm] = useState<Confirm | null>(null);
 
   const load = useCallback(async () => {
     const q = filterSem ? `?semester_id=${filterSem}` : "";
@@ -30,13 +26,6 @@ export default function CourseTrackerPage() {
   useEffect(() => {
     load();
   }, [load]);
-
-  const archive = async (url: string) => {
-    await fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_archived: true }) });
-    if (url.startsWith("/api/semesters") && filterSem) setFilterSem("");
-    else await load();
-  };
-  const current = semesters.find((s) => s.id === filterSem) ?? (semesters.length === 1 ? semesters[0] : null);
 
   return (
     <AppShell
@@ -77,26 +66,9 @@ export default function CourseTrackerPage() {
           </div>
         )}
 
-        {current ? (
-          <button
-            onClick={() =>
-              setConfirm({
-                title: `Move ${current.name} to Past?`,
-                message: "All its courses leave the dashboard, routine and analytics. You can view or restore it below.",
-                action: () => archive(`/api/semesters/${current.id}`),
-              })
-            }
-            className="btn-secondary py-1.5 text-xs"
-          >
-            Finish semester: move {current.name} to Past
-          </button>
-        ) : (
-          semesters.length > 1 && <p className="text-xs text-slate-500">Select a semester to move it to Past.</p>
-        )}
-
         {courses.length === 0 ? (
           <div className="card p-10 text-center">
-            <p className="text-sm font-medium text-slate-700">No active courses.</p>
+            <p className="text-sm font-medium text-slate-700">No courses tracked yet.</p>
             <button onClick={() => setShowManager(true)} className="btn-primary mt-4 text-xs">
               <Plus className="h-3.5 w-3.5" /> Create Course
             </button>
@@ -195,19 +167,6 @@ export default function CourseTrackerPage() {
                     <span>
                       {c.graded_assessments}/{c.total_assessments} graded · {c.upcoming_assessments} pending
                     </span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setConfirm({
-                          title: `Archive ${c.code}?`,
-                          message: "It leaves the dashboard, routine and analytics. You can view or restore it below.",
-                          action: () => archive(`/api/courses/${c.course_id}`),
-                        });
-                      }}
-                      className="font-semibold text-slate-500 hover:text-rose-600"
-                    >
-                      Archive
-                    </button>
                     {c.classroom_url && (
                       <a
                         href={c.classroom_url}
@@ -225,10 +184,7 @@ export default function CourseTrackerPage() {
             })}
           </div>
         )}
-        <ArchivedSection version={courses} onRestored={load} />
       </div>
-
-      <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />
 
       {settings && (
         <>

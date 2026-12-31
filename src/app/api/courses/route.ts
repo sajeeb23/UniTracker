@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/context";
-import { activeCourse } from "@/lib/active";
 import { getDb, newId } from "@/lib/db";
 
 function mapCourse(r: Record<string, unknown>) {
@@ -19,10 +18,10 @@ export async function GET(req: Request) {
 
   const rows = semesterId
     ? (db
-        .prepare(`SELECT * FROM courses WHERE user_id = ? AND semester_id = ? AND ${activeCourse("courses")} ORDER BY code ASC`)
+        .prepare("SELECT * FROM courses WHERE user_id = ? AND semester_id = ? AND is_archived = 0 ORDER BY code ASC")
         .all(userId, semesterId) as Record<string, unknown>[])
     : (db
-        .prepare(`SELECT * FROM courses WHERE user_id = ? AND ${activeCourse("courses")} ORDER BY code ASC`)
+        .prepare("SELECT * FROM courses WHERE user_id = ? AND is_archived = 0 ORDER BY code ASC")
         .all(userId) as Record<string, unknown>[]);
 
   return NextResponse.json(rows.map(mapCourse));

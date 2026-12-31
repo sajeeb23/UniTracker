@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/context";
-import { activeCourse } from "@/lib/active";
 import { getDb, newId } from "@/lib/db";
 
 export async function GET(req: Request) {
@@ -21,7 +20,7 @@ export async function GET(req: Request) {
         .prepare(
           `SELECT a.*, c.code AS course_code FROM assessments a
            JOIN courses c ON c.id = a.course_id
-           WHERE a.user_id = ? AND ${activeCourse("c")}
+           WHERE a.user_id = ?
            ORDER BY a.due_at IS NULL, a.due_at ASC, a.created_at DESC`
         )
         .all(userId) as Record<string, unknown>[]);
