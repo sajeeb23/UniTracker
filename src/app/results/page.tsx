@@ -184,7 +184,7 @@ export default function ResultsPage() {
   };
 
   return (
-    <AppShell title="Results & CGPA" subtitle="Type your semester results and see how you are doing">
+    <AppShell title="Entire Varsity Analytics" subtitle="All-semester courses, grades, CGPA, and performance graphs">
       <div className="space-y-5">
         {error && (
           <p role="alert" className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 rounded-xl bg-rose-600 px-4 py-2 text-sm text-white shadow lg:bottom-6">

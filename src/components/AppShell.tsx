@@ -20,11 +20,8 @@ import {
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/routine", label: "Routine", icon: CalendarDays },
-  { href: "/courses", label: "Courses", icon: BookOpen },
-  { href: "/marks", label: "Marks", icon: Calculator },
-  { href: "/results", label: "Results", icon: Award },
-  { href: "/academics", label: "Academics", icon: GraduationCap },
-  { href: "/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/courses", label: "Current Semester Analytics", icon: BookOpen },
+  { href: "/results", label: "Entire Varsity Analytics", icon: Award },
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
