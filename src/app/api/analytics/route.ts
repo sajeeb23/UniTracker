@@ -6,15 +6,15 @@ import { computeCourseMarksSummary, findGradeForPercentage } from "@/lib/grading
 import type { Assessment, AttendanceStatus, Course, Semester } from "@/lib/types";
 
 export async function GET() {
-  const userId = getCurrentUserId();
-  const settings = getUserSettings(userId);
-  const db = getDb();
+  const userId = await getCurrentUserId();
+  const settings = await getUserSettings(userId);
+  const db = await getDb();
 
-  const semesters = db
+  const semesters = await db
     .prepare("SELECT * FROM semesters WHERE user_id = ? AND is_archived = 0 ORDER BY created_at ASC")
     .all(userId) as unknown as Semester[];
 
-  const rawCourses = db
+  const rawCourses = await db
     .prepare("SELECT * FROM courses WHERE user_id = ? AND is_archived = 0")
     .all(userId) as Record<string, unknown>[];
   const courses: Course[] = rawCourses.map((r) => ({
@@ -24,7 +24,7 @@ export async function GET() {
     is_archived: Boolean(r.is_archived),
   }));
 
-  const rawAssessments = db
+  const rawAssessments = await db
     .prepare("SELECT * FROM assessments WHERE user_id = ?")
     .all(userId) as Record<string, unknown>[];
   const assessments: Assessment[] = rawAssessments.map((r) => ({
@@ -32,7 +32,7 @@ export async function GET() {
     is_final: Boolean(r.is_final),
   }));
 
-  const attRows = db
+  const attRows = await db
     .prepare("SELECT course_id, class_date, status FROM attendance_logs WHERE user_id = ? ORDER BY class_date ASC")
     .all(userId) as Array<{ course_id: string; class_date: string; status: AttendanceStatus }>;
 
@@ -136,7 +136,7 @@ export async function GET() {
   });
 
   // Semester GPA from the results typed on the Results page
-  const transcriptSemesters = getResults(userId)
+  const transcriptSemesters = (await getResults(userId))
     .semesters.filter((s) => s.sgpa !== null)
     .map((s) => ({ source: "transcript", label: s.name, total_credits: s.credits, sgpa: s.sgpa, course_count: s.courses.length }));
 

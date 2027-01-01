@@ -5,10 +5,10 @@ import { parseAnnouncement } from "@/lib/notice-parser";
 import type { Course } from "@/lib/types";
 
 export async function GET(req: Request) {
-  const userId = getCurrentUserId();
+  const userId = await getCurrentUserId();
   const includeAll = new URL(req.url).searchParams.get("all") === "1";
-  const db = getDb();
-  const rows = db
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT mn.*, c.code AS course_code FROM manual_notices mn
        LEFT JOIN courses c ON c.id = mn.course_id
@@ -20,9 +20,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const userId = getCurrentUserId();
-  const db = getDb();
-  const settings = getUserSettings(userId);
+  const userId = await getCurrentUserId();
+  const db = await getDb();
+  const settings = await getUserSettings(userId);
   const body = (await req.json()) as {
     raw_text?: string;
     source?: string;
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     ? body.source!
     : "whatsapp";
 
-  const courses = db
+  const courses = await db
     .prepare("SELECT id, code, title FROM courses WHERE user_id = ? AND is_archived = 0")
     .all(userId) as Pick<Course, "id" | "code" | "title">[];
 
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
   const parsed = parseAnnouncement(rawText, courses, knownCats);
 
   const id = newId();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO manual_notices (id, user_id, course_id, source, raw_text, parsed_title, parsed_category, parsed_due_at, parsed_weight, parsed_link, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'needs_confirmation')`
   ).run(
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
     parsed.link
   );
 
-  const created = db
+  const created = await db
     .prepare(
       `SELECT mn.*, c.code AS course_code FROM manual_notices mn
        LEFT JOIN courses c ON c.id = mn.course_id

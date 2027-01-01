@@ -3,9 +3,9 @@ import { getCurrentUserId } from "@/lib/context";
 import { getDb, newId } from "@/lib/db";
 
 export async function GET() {
-  const userId = getCurrentUserId();
-  const db = getDb();
-  const rows = db
+  const userId = await getCurrentUserId();
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT rs.*, c.code AS course_code, c.title AS course_title, c.type AS course_type
        FROM routine_slots rs
@@ -18,8 +18,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const userId = getCurrentUserId();
-  const db = getDb();
+  const userId = await getCurrentUserId();
+  const db = await getDb();
   const body = (await req.json()) as Record<string, unknown>;
 
   const courseId = String(body.course_id || "");
@@ -33,13 +33,13 @@ export async function POST(req: Request) {
   if (endTime <= startTime) {
     return NextResponse.json({ error: "end_time must be after start_time" }, { status: 400 });
   }
-  const course = db.prepare("SELECT id FROM courses WHERE id = ? AND user_id = ?").get(courseId, userId);
+  const course = await db.prepare("SELECT id FROM courses WHERE id = ? AND user_id = ?").get(courseId, userId);
   if (!course) return NextResponse.json({ error: "Course not found" }, { status: 404 });
 
   const mode = body.mode === "physical" ? "physical" : "online";
   const id = newId();
   const meetUrl = body.meet_url ? String(body.meet_url).trim() : null;
-  db.prepare(
+  await db.prepare(
     `INSERT INTO routine_slots (id, user_id, course_id, day_of_week, start_time, end_time, mode, room_or_platform, meet_url, backup_url, verified_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
     meetUrl ? new Date().toISOString() : null
   );
 
-  const created = db
+  const created = await db
     .prepare(
       `SELECT rs.*, c.code AS course_code, c.title AS course_title, c.type AS course_type
        FROM routine_slots rs JOIN courses c ON c.id = rs.course_id

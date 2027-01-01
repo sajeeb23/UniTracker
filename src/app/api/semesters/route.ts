@@ -3,10 +3,10 @@ import { getCurrentUserId } from "@/lib/context";
 import { getDb, newId } from "@/lib/db";
 
 export async function GET(req: Request) {
-  const userId = getCurrentUserId();
+  const userId = await getCurrentUserId();
   const includeArchived = new URL(req.url).searchParams.get("include_archived") === "1";
-  const db = getDb();
-  const rows = db
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT * FROM semesters WHERE user_id = ? ${includeArchived ? "" : "AND is_archived = 0"}
        ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'planned' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END, created_at DESC`
@@ -19,8 +19,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const userId = getCurrentUserId();
-  const db = getDb();
+  const userId = await getCurrentUserId();
+  const db = await getDb();
   const body = (await req.json()) as {
     name?: string;
     start_date?: string | null;
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     ? body.status!
     : "active";
   const id = newId();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO semesters (id, user_id, name, start_date, end_date, target_gpa, status, is_archived)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
@@ -49,6 +49,6 @@ export async function POST(req: Request) {
     status,
     status === "archived" ? 1 : 0
   );
-  const created = db.prepare("SELECT * FROM semesters WHERE id = ? AND user_id = ?").get(id, userId) as Record<string, unknown>;
+  const created = await db.prepare("SELECT * FROM semesters WHERE id = ? AND user_id = ?").get(id, userId) as Record<string, unknown>;
   return NextResponse.json({ ...created, is_archived: Boolean(created.is_archived) }, { status: 201 });
 }

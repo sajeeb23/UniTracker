@@ -2,7 +2,7 @@ import { getUserSettings } from "@/lib/context";
 import { getDb, newId } from "@/lib/db";
 import type { GradeScaleEntry } from "@/lib/types";
 
-export const FAILED = "F*"; // failed and not cleared yet: not counted in CGPA or credits
+export const FAILED = "F*";
 export const ATTEMPTS = ["regular", "supple", "retake", "improvement"] as const;
 
 const DEFAULT_GRADES = [
@@ -28,10 +28,8 @@ export function gradeOptions(scale: GradeScaleEntry[]): { letter: string; gp: nu
   return [...passing.sort((a, b) => b.gp - a.gp), { letter: FAILED, gp: 0 }];
 }
 
-// The university prints GPA cut to two decimals (2.945 shows as 2.94), not rounded
 const cut = (value: number) => Math.floor(value * 100 + 1e-7) / 100;
 
-/** GPA over a set of records; a course taken more than once counts one time. */
 export function computeGpa(
   records: ResultRecord[],
   retakeRule: "best_grade" | "latest_attempt",
@@ -60,7 +58,6 @@ export function computeGpa(
   return { gpa: credits > 0 ? cut(points / credits) : null, credits, points: Math.round(points * 100) / 100 };
 }
 
-/** Orders "1:2 Summer 2025" or "Autumn 2025" style names by time; other names keep entry order. */
 export function semesterOrder(name: string): number {
   const year = name.match(/20\d\d/);
   const term = /spring/i.test(name) ? 1 : /summer/i.test(name) ? 2 : /autumn|fall/i.test(name) ? 3 : 0;
@@ -69,80 +66,110 @@ export function semesterOrder(name: string): number {
   return level ? Number(level[1]) * 10 + Number(level[2]) : Number.MAX_SAFE_INTEGER;
 }
 
-/** The single saved transcript that holds all result rows. */
-export function activeSnapshotId(userId: string): string {
-  const db = getDb();
-  const row = db
+export async function activeSnapshotId(userId: string): Promise<string> {
+  const db = await getDb();
+  const row = (await db
     .prepare("SELECT id FROM transcript_snapshots WHERE user_id = ? AND is_active = 1")
-    .get(userId) as { id: string } | undefined;
+    .get(userId)) as { id: string } | undefined;
   if (row) return row.id;
   const id = newId();
-  db.prepare(
-    `INSERT INTO transcript_snapshots (id, user_id, original_filename, is_active, status, committed_at)
-     VALUES (?, ?, 'Manual results', 1, 'committed', datetime('now'))`
-  ).run(id, userId);
+  await db
+    .prepare(
+      `INSERT INTO transcript_snapshots (id, user_id, original_filename, is_active, status, committed_at)
+       VALUES (?, ?, 'Manual results', 1, 'committed', datetime('now'))`
+    )
+    .run(id, userId);
   return id;
 }
 
-function moveCourseGrades(userId: string, snapshotId: string): void {
-  const db = getDb();
-  const rows = db
+async function moveCourseGrades(userId: string, snapshotId: string): Promise<void> {
+  const db = await getDb();
+  const rows = (await db
     .prepare(
       `SELECT c.id, c.code, c.title, c.credit_hours, c.type, c.manual_grade_letter AS letter,
               c.manual_grade_point AS gp, s.name AS semester
        FROM courses c JOIN semesters s ON s.id = c.semester_id
        WHERE c.user_id = ? AND c.manual_grade_point IS NOT NULL`
     )
-    .all(userId) as Array<{ id: string; code: string; title: string; credit_hours: number; type: string; letter: string | null; gp: number; semester: string }>;
+    .all(userId)) as Array<{
+    id: string;
+    code: string;
+    title: string;
+    credit_hours: number;
+    type: string;
+    letter: string | null;
+    gp: number;
+    semester: string;
+  }>;
   if (!rows.length) return;
-  const grades = gradeOptions(getUserSettings(userId).grade_scale);
+  const settings = await getUserSettings(userId);
+  const grades = gradeOptions(settings.grade_scale);
   for (const c of rows) {
     const code = c.code.trim().toUpperCase();
     const gp = Number(c.gp) > 0 ? Number(c.gp) : null;
     const letter = gp === null ? FAILED : c.letter || grades.find((g) => g.gp === gp)?.letter || String(gp);
-    const exists = db
+    const exists = await db
       .prepare("SELECT 1 FROM course_records WHERE user_id = ? AND snapshot_id = ? AND semester_label = ? AND course_code = ?")
       .get(userId, snapshotId, c.semester, code);
     if (!exists) {
-      db.prepare(
-        `INSERT INTO course_records (id, user_id, snapshot_id, logical_course_key, semester_label, course_code,
-           course_title, credit_hours, letter_grade, grade_point, gp_x_ch, attempt_tag, is_included_in_cgpa, is_manual_override)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)`
-      ).run(newId(), userId, snapshotId, `${code}::${c.semester}`, c.semester, code, c.title, c.credit_hours, letter, gp,
-        gp === null ? null : gp * c.credit_hours, c.type === "supple" || c.type === "retake" ? c.type : "regular");
+      await db
+        .prepare(
+          `INSERT INTO course_records (id, user_id, snapshot_id, logical_course_key, semester_label, course_code,
+             course_title, credit_hours, letter_grade, grade_point, gp_x_ch, attempt_tag, is_included_in_cgpa, is_manual_override)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)`
+        )
+        .run(
+          newId(),
+          userId,
+          snapshotId,
+          `${code}::${c.semester}`,
+          c.semester,
+          code,
+          c.title,
+          c.credit_hours,
+          letter,
+          gp,
+          gp === null ? null : gp * c.credit_hours,
+          c.type === "supple" || c.type === "retake" ? c.type : "regular"
+        );
     }
-    db.prepare("UPDATE courses SET manual_grade_point = NULL, manual_grade_letter = NULL WHERE id = ?").run(c.id);
+    await db.prepare("UPDATE courses SET manual_grade_point = NULL, manual_grade_letter = NULL WHERE id = ?").run(c.id);
   }
 }
 
-export function listRecords(userId: string): ResultRecord[] {
-  moveCourseGrades(userId, activeSnapshotId(userId));
-  return getDb()
+export async function listRecords(userId: string): Promise<ResultRecord[]> {
+  const snapshotId = await activeSnapshotId(userId);
+  await moveCourseGrades(userId, snapshotId);
+  const db = await getDb();
+  return (await db
     .prepare("SELECT * FROM course_records WHERE user_id = ? AND snapshot_id = ? ORDER BY rowid")
-    .all(userId, activeSnapshotId(userId)) as unknown as ResultRecord[];
+    .all(userId, snapshotId)) as unknown as ResultRecord[];
 }
 
-/** Store the latest CGPA so the dashboard and academics pages agree with the results page. */
-export function syncCgpa(userId: string): void {
-  const settings = getUserSettings(userId);
-  const { gpa, credits } = computeGpa(listRecords(userId), settings.retake_rule, settings.supple_grade_cap);
-  getDb()
+export async function syncCgpa(userId: string): Promise<void> {
+  const settings = await getUserSettings(userId);
+  const records = await listRecords(userId);
+  const { gpa, credits } = computeGpa(records, settings.retake_rule, settings.supple_grade_cap);
+  const snapshotId = await activeSnapshotId(userId);
+  const db = await getDb();
+  await db
     .prepare(
       `UPDATE transcript_snapshots SET computed_cgpa = ?, computed_credits = ?,
          is_manual_override = 0, manual_cgpa = NULL, manual_credits = NULL, manual_override_reason = NULL
        WHERE id = ? AND user_id = ?`
     )
-    .run(gpa, credits, activeSnapshotId(userId), userId);
+    .run(gpa, credits, snapshotId, userId);
 }
 
-export function getResults(userId: string) {
-  const settings = getUserSettings(userId);
+export async function getResults(userId: string) {
+  const settings = await getUserSettings(userId);
   const rule = settings.retake_rule;
   const cap = settings.supple_grade_cap;
-  const records = listRecords(userId).filter((r) => !r.is_duplicate_suppressed);
-  const saved = getDb()
+  const records = (await listRecords(userId)).filter((r) => !r.is_duplicate_suppressed);
+  const db = await getDb();
+  const saved = (await db
     .prepare("SELECT name FROM result_semesters WHERE user_id = ? ORDER BY rowid")
-    .all(userId) as { name: string }[];
+    .all(userId)) as unknown as { name: string }[];
   const names = [...new Set([...records.map((r) => r.semester_label), ...saved.map((s) => s.name)])].sort(
     (a, b) => semesterOrder(a) - semesterOrder(b)
   );

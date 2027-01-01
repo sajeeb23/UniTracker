@@ -12,15 +12,15 @@ function mapCourse(r: Record<string, unknown>) {
 }
 
 export async function GET(req: Request) {
-  const userId = getCurrentUserId();
+  const userId = await getCurrentUserId();
   const semesterId = new URL(req.url).searchParams.get("semester_id");
-  const db = getDb();
+  const db = await getDb();
 
   const rows = semesterId
-    ? (db
+    ? (await db
         .prepare("SELECT * FROM courses WHERE user_id = ? AND semester_id = ? AND is_archived = 0 ORDER BY code ASC")
         .all(userId, semesterId) as Record<string, unknown>[])
-    : (db
+    : (await db
         .prepare("SELECT * FROM courses WHERE user_id = ? AND is_archived = 0 ORDER BY code ASC")
         .all(userId) as Record<string, unknown>[]);
 
@@ -28,8 +28,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const userId = getCurrentUserId();
-  const db = getDb();
+  const userId = await getCurrentUserId();
+  const db = await getDb();
   const body = (await req.json()) as Record<string, unknown>;
 
   const semesterId = String(body.semester_id || "");
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  const sem = db.prepare("SELECT id FROM semesters WHERE id = ? AND user_id = ?").get(semesterId, userId);
+  const sem = await db.prepare("SELECT id FROM semesters WHERE id = ? AND user_id = ?").get(semesterId, userId);
   if (!sem) return NextResponse.json({ error: "Semester not found" }, { status: 404 });
 
   const type = ["theory", "lab", "project", "thesis", "supple", "retake"].includes(String(body.type))
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
     : "theory";
 
   const id = newId();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO courses (
       id, user_id, semester_id, code, title, credit_hours, type,
       instructor, classroom_url, target_grade, target_ca_score,
@@ -82,6 +82,6 @@ export async function POST(req: Request) {
     Number(body.max_absences || 0)
   );
 
-  const created = db.prepare("SELECT * FROM courses WHERE id = ? AND user_id = ?").get(id, userId) as Record<string, unknown>;
+  const created = await db.prepare("SELECT * FROM courses WHERE id = ? AND user_id = ?").get(id, userId) as Record<string, unknown>;
   return NextResponse.json(mapCourse(created), { status: 201 });
 }

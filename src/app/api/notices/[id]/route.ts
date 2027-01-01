@@ -4,9 +4,9 @@ import { getDb, newId } from "@/lib/db";
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const userId = getCurrentUserId();
-  const db = getDb();
-  const notice = db
+  const userId = await getCurrentUserId();
+  const db = await getDb();
+  const notice = await db
     .prepare("SELECT * FROM manual_notices WHERE id = ? AND user_id = ?")
     .get(id, userId) as Record<string, unknown> | undefined;
   if (!notice) return NextResponse.json({ error: "Notice not found" }, { status: 404 });
@@ -23,7 +23,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   };
 
   if (body.action === "dismiss") {
-    db.prepare("UPDATE manual_notices SET status = 'dismissed', updated_at = datetime('now') WHERE id = ? AND user_id = ?").run(id, userId);
+    await db.prepare("UPDATE manual_notices SET status = 'dismissed', updated_at = datetime('now') WHERE id = ? AND user_id = ?").run(id, userId);
     return NextResponse.json({ status: "dismissed" });
   }
 
@@ -32,7 +32,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     if (!courseId) {
       return NextResponse.json({ error: "Select a course before confirming" }, { status: 400 });
     }
-    const course = db.prepare("SELECT id FROM courses WHERE id = ? AND user_id = ?").get(courseId, userId);
+    const course = await db.prepare("SELECT id FROM courses WHERE id = ? AND user_id = ?").get(courseId, userId);
     if (!course) return NextResponse.json({ error: "Course not found" }, { status: 404 });
 
     const assessmentId = newId();
@@ -41,7 +41,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     const weight = Number(body.weight ?? notice.parsed_weight ?? 0);
     const maxScore = Number(body.max_score ?? (weight > 0 ? weight : 10));
 
-    db.prepare(
+    await db.prepare(
       `INSERT INTO assessments (id, user_id, course_id, category, title, max_score, weight, is_final, due_at, status, notes, source_notice_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'upcoming', ?, ?)`
     ).run(
@@ -58,7 +58,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       id
     );
 
-    db.prepare(
+    await db.prepare(
       "UPDATE manual_notices SET status = 'confirmed', course_id = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?"
     ).run(courseId, id, userId);
 
@@ -70,8 +70,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const userId = getCurrentUserId();
-  const db = getDb();
-  db.prepare("DELETE FROM manual_notices WHERE id = ? AND user_id = ?").run(id, userId);
+  const userId = await getCurrentUserId();
+  const db = await getDb();
+  await db.prepare("DELETE FROM manual_notices WHERE id = ? AND user_id = ?").run(id, userId);
   return NextResponse.json({ deleted: true });
 }

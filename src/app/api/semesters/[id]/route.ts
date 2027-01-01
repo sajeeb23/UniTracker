@@ -4,9 +4,9 @@ import { getDb } from "@/lib/db";
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const userId = getCurrentUserId();
-  const db = getDb();
-  const existing = db.prepare("SELECT id FROM semesters WHERE id = ? AND user_id = ?").get(id, userId);
+  const userId = await getCurrentUserId();
+  const db = await getDb();
+  const existing = await db.prepare("SELECT id FROM semesters WHERE id = ? AND user_id = ?").get(id, userId);
   if (!existing) return NextResponse.json({ error: "Semester not found" }, { status: 404 });
 
   const body = (await req.json()) as Record<string, unknown>;
@@ -30,17 +30,17 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (updates.length > 0) {
     updates.push("updated_at = datetime('now')");
     values.push(id, userId);
-    db.prepare(`UPDATE semesters SET ${updates.join(", ")} WHERE id = ? AND user_id = ?`).run(...values);
+    await db.prepare(`UPDATE semesters SET ${updates.join(", ")} WHERE id = ? AND user_id = ?`).run(...values);
   }
-  const row = db.prepare("SELECT * FROM semesters WHERE id = ? AND user_id = ?").get(id, userId) as Record<string, unknown>;
+  const row = await db.prepare("SELECT * FROM semesters WHERE id = ? AND user_id = ?").get(id, userId) as Record<string, unknown>;
   return NextResponse.json({ ...row, is_archived: Boolean(row.is_archived) });
 }
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const userId = getCurrentUserId();
-  const db = getDb();
-  const res = db.prepare("DELETE FROM semesters WHERE id = ? AND user_id = ?").run(id, userId);
+  const userId = await getCurrentUserId();
+  const db = await getDb();
+  const res = await db.prepare("DELETE FROM semesters WHERE id = ? AND user_id = ?").run(id, userId);
   if (!res.changes) return NextResponse.json({ error: "Semester not found" }, { status: 404 });
   return NextResponse.json({ deleted: true });
 }

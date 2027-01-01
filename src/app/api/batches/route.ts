@@ -3,9 +3,9 @@ import { getCurrentUserId } from "@/lib/context";
 import { getDb, newId } from "@/lib/db";
 
 export async function GET() {
-  const userId = getCurrentUserId();
-  const db = getDb();
-  const groups = db
+  const userId = await getCurrentUserId();
+  const db = await getDb();
+  const groups = await db
     .prepare(
       `SELECT bg.* FROM batch_groups bg
        JOIN batch_memberships bm ON bm.batch_group_id = bg.id
@@ -14,8 +14,8 @@ export async function GET() {
     )
     .all(userId) as Record<string, unknown>[];
 
-  const enriched = groups.map((g) => {
-    const items = db
+  const enriched = await Promise.all(groups.map(async (g) => {
+    const items = await db
       .prepare(
         `SELECT id, item_type, title, payload_json, created_at
          FROM shared_batch_items WHERE batch_group_id = ? ORDER BY created_at DESC LIMIT 30`
@@ -28,14 +28,14 @@ export async function GET() {
         payload: i.payload_json ? JSON.parse(String(i.payload_json)) : {},
       })),
     };
-  });
+  }));
 
   return NextResponse.json(enriched);
 }
 
 export async function POST(req: Request) {
-  const userId = getCurrentUserId();
-  const db = getDb();
+  const userId = await getCurrentUserId();
+  const db = await getDb();
   const body = (await req.json()) as {
     action: "create" | "join" | "share_item" | "leave";
     name?: string;
@@ -50,16 +50,16 @@ export async function POST(req: Request) {
     const name = (body.name || "").trim();
     const joinCode = (body.join_code || Math.random().toString(36).slice(2, 8)).trim().toUpperCase();
     if (!name) return NextResponse.json({ error: "Group name is required" }, { status: 400 });
-    const existing = db.prepare("SELECT id FROM batch_groups WHERE UPPER(join_code) = ?").get(joinCode);
+    const existing = await db.prepare("SELECT id FROM batch_groups WHERE UPPER(join_code) = ?").get(joinCode);
     if (existing) return NextResponse.json({ error: "Join code already in use" }, { status: 409 });
     const id = newId();
-    db.prepare("INSERT INTO batch_groups (id, join_code, name, created_by) VALUES (?, ?, ?, ?)").run(
+    await db.prepare("INSERT INTO batch_groups (id, join_code, name, created_by) VALUES (?, ?, ?, ?)").run(
       id,
       joinCode,
       name,
       userId
     );
-    db.prepare("INSERT INTO batch_memberships (id, batch_group_id, user_id) VALUES (?, ?, ?)").run(
+    await db.prepare("INSERT INTO batch_memberships (id, batch_group_id, user_id) VALUES (?, ?, ?)").run(
       newId(),
       id,
       userId
@@ -69,11 +69,11 @@ export async function POST(req: Request) {
 
   if (body.action === "join") {
     const joinCode = (body.join_code || "").trim().toUpperCase();
-    const g = db
+    const g = await db
       .prepare("SELECT id, name FROM batch_groups WHERE UPPER(join_code) = ? AND is_active = 1")
       .get(joinCode) as { id: string; name: string } | undefined;
     if (!g) return NextResponse.json({ error: "Join code not found" }, { status: 404 });
-    db.prepare(
+    await db.prepare(
       "INSERT OR IGNORE INTO batch_memberships (id, batch_group_id, user_id) VALUES (?, ?, ?)"
     ).run(newId(), g.id, userId);
     return NextResponse.json({ joined: true, id: g.id, name: g.name });
@@ -83,12 +83,12 @@ export async function POST(req: Request) {
     if (!body.batch_group_id || !body.title?.trim()) {
       return NextResponse.json({ error: "batch_group_id and title are required" }, { status: 400 });
     }
-    const member = db
+    const member = await db
       .prepare("SELECT id FROM batch_memberships WHERE batch_group_id = ? AND user_id = ?")
       .get(body.batch_group_id, userId);
     if (!member) return NextResponse.json({ error: "Not a member of this group" }, { status: 403 });
     const id = newId();
-    db.prepare(
+    await db.prepare(
       "INSERT INTO shared_batch_items (id, batch_group_id, item_type, title, payload_json, submitted_by) VALUES (?, ?, ?, ?, ?, ?)"
     ).run(
       id,
@@ -102,7 +102,7 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "leave" && body.batch_group_id) {
-    db.prepare("DELETE FROM batch_memberships WHERE batch_group_id = ? AND user_id = ?").run(
+    await db.prepare("DELETE FROM batch_memberships WHERE batch_group_id = ? AND user_id = ?").run(
       body.batch_group_id,
       userId
     );

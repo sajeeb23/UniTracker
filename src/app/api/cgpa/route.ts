@@ -6,10 +6,10 @@ export const dynamic = "force-dynamic";
 
 /** CGPA from the results typed on the Results page. */
 export async function GET() {
-  const userId = getCurrentUserId();
-  const settings = getUserSettings(userId);
-  syncCgpa(userId);
-  const { cgpa, credits, semesters } = getResults(userId);
+  const userId = await getCurrentUserId();
+  const settings = await getUserSettings(userId);
+  await syncCgpa(userId);
+  const { cgpa, credits, semesters } = await getResults(userId);
   return NextResponse.json({
     has_snapshot: semesters.length > 0,
     effective_cgpa: cgpa,

@@ -3,12 +3,12 @@ import { getCurrentUserId } from "@/lib/context";
 import { getDb, newId } from "@/lib/db";
 
 export async function GET(req: Request) {
-  const userId = getCurrentUserId();
+  const userId = await getCurrentUserId();
   const courseId = new URL(req.url).searchParams.get("course_id");
-  const db = getDb();
+  const db = await getDb();
 
   const rows = courseId
-    ? (db
+    ? (await db
         .prepare(
           `SELECT a.*, c.code AS course_code FROM assessments a
            JOIN courses c ON c.id = a.course_id
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
            ORDER BY a.due_at IS NULL, a.due_at ASC, a.created_at DESC`
         )
         .all(userId, courseId) as Record<string, unknown>[])
-    : (db
+    : (await db
         .prepare(
           `SELECT a.*, c.code AS course_code FROM assessments a
            JOIN courses c ON c.id = a.course_id
@@ -29,8 +29,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const userId = getCurrentUserId();
-  const db = getDb();
+  const userId = await getCurrentUserId();
+  const db = await getDb();
   const body = (await req.json()) as Record<string, unknown>;
 
   const courseId = String(body.course_id || "");
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  const course = db.prepare("SELECT id FROM courses WHERE id = ? AND user_id = ?").get(courseId, userId);
+  const course = await db.prepare("SELECT id FROM courses WHERE id = ? AND user_id = ?").get(courseId, userId);
   if (!course) return NextResponse.json({ error: "Course not found" }, { status: 404 });
 
   const rawScore =
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       : "upcoming";
 
   const id = newId();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO assessments (id, user_id, course_id, category, title, max_score, raw_score, weight, is_final, due_at, status, draft_url, submission_url, post_mortem_tag, notes)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
     body.notes ? String(body.notes) : null
   );
 
-  const created = db
+  const created = await db
     .prepare(`SELECT a.*, c.code AS course_code FROM assessments a JOIN courses c ON c.id = a.course_id WHERE a.id = ? AND a.user_id = ?`)
     .get(id, userId) as Record<string, unknown>;
   return NextResponse.json({ ...created, is_final: Boolean(created.is_final) }, { status: 201 });

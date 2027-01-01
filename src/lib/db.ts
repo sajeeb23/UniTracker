@@ -1,23 +1,27 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { DatabaseSync as DatabaseSyncType } from "node:sqlite";
-
-// Loaded dynamically via builtin module name so webpack never tries to bundle node:sqlite
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const sqlite = require("node:sqlite") as {
-  DatabaseSync: new (filePath: string) => DatabaseSyncType;
-};
+import { createClient, type Client, type InValue } from "@libsql/client";
 
 const DB_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DB_DIR, "unitracker.db");
 
+export interface DbStatement {
+  all(...args: InValue[]): Promise<Record<string, unknown>[]>;
+  get(...args: InValue[]): Promise<Record<string, unknown> | undefined>;
+  run(...args: InValue[]): Promise<{ changes: number }>;
+}
+
+export interface DbAdapter {
+  prepare(sql: string): DbStatement;
+  exec(sql: string): Promise<void>;
+}
+
 declare global {
   // eslint-disable-next-line no-var
-  var __unitrackerDb: DatabaseSyncType | undefined;
+  var __unitrackerLibsql: Promise<DbAdapter> | undefined;
 }
 
 const SCHEMA_SQL = `
-PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS users (
@@ -150,14 +154,12 @@ CREATE TABLE IF NOT EXISTS manual_notices (
 );
 CREATE INDEX IF NOT EXISTS idx_notices_user_status ON manual_notices(user_id, status);
 
--- Semesters typed on the Results page (may not have courses yet)
 CREATE TABLE IF NOT EXISTS result_semesters (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   UNIQUE (user_id, name)
 );
 
--- Saved result rows
 CREATE TABLE IF NOT EXISTS transcript_snapshots (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -194,7 +196,6 @@ CREATE TABLE IF NOT EXISTS course_records (
   is_duplicate_suppressed INTEGER NOT NULL DEFAULT 0
 );
 
--- Tables prepared for Slice 4 (Optional Batch Sharing)
 CREATE TABLE IF NOT EXISTS batch_groups (
   id TEXT PRIMARY KEY,
   join_code TEXT NOT NULL UNIQUE,
@@ -251,39 +252,84 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 );
 `;
 
-export function getDb(): DatabaseSyncType {
-  if (!global.__unitrackerDb) {
+function wrapClient(client: Client): DbAdapter {
+  return {
+    prepare(sql: string): DbStatement {
+      return {
+        async all(...args: InValue[]) {
+          const res = await client.execute({ sql, args });
+          return res.rows.map((r) => ({ ...r }) as Record<string, unknown>);
+        },
+        async get(...args: InValue[]) {
+          const res = await client.execute({ sql, args });
+          const row = res.rows[0];
+          return row ? ({ ...row } as Record<string, unknown>) : undefined;
+        },
+        async run(...args: InValue[]) {
+          const res = await client.execute({ sql, args });
+          return { changes: Number(res.rowsAffected ?? 0) };
+        },
+      };
+    },
+    async exec(sql: string) {
+      await client.executeMultiple(sql);
+    },
+  };
+}
+
+async function initDb(): Promise<DbAdapter> {
+  const tursoUrl = process.env.TURSO_DATABASE_URL;
+  let client: Client;
+  if (tursoUrl) {
+    client = createClient({
+      url: tursoUrl,
+      authToken: process.env.TURSO_AUTH_TOKEN,
+    });
+  } else {
     fs.mkdirSync(DB_DIR, { recursive: true });
-    const db = new sqlite.DatabaseSync(DB_PATH);
-    db.exec(SCHEMA_SQL);
-    // Idempotent column additions for existing DBs
-    const migrations = [
-      "ALTER TABLE users ADD COLUMN retake_rule TEXT NOT NULL DEFAULT 'best_grade'",
-      "ALTER TABLE users ADD COLUMN supple_grade_cap REAL",
-      "ALTER TABLE users ADD COLUMN university_name TEXT",
-      "ALTER TABLE users ADD COLUMN target_cgpa REAL",
-      "ALTER TABLE users ADD COLUMN target_total_credits REAL",
-      "ALTER TABLE courses ADD COLUMN manual_grade_letter TEXT",
-      "ALTER TABLE courses ADD COLUMN manual_grade_point REAL",
-      "ALTER TABLE transcript_snapshots ADD COLUMN draft_disclaimer_text TEXT",
-      "ALTER TABLE transcript_snapshots ADD COLUMN parser_warnings_json TEXT NOT NULL DEFAULT '[]'",
-      "ALTER TABLE transcript_snapshots ADD COLUMN previous_snapshot_id TEXT",
-      "ALTER TABLE course_records ADD COLUMN logical_course_key TEXT NOT NULL DEFAULT ''",
-      "ALTER TABLE course_records ADD COLUMN attempt_tag TEXT NOT NULL DEFAULT 'regular'",
-      "ALTER TABLE course_records ADD COLUMN taken_with_batch TEXT",
-      "ALTER TABLE course_records ADD COLUMN gp_x_ch REAL",
-      "ALTER TABLE course_records ADD COLUMN is_included_in_cgpa INTEGER NOT NULL DEFAULT 1",
-    ];
-    for (const sql of migrations) {
-      try {
-        db.exec(sql);
-      } catch {
-        // Column already exists
-      }
-    }
-    global.__unitrackerDb = db;
+    client = createClient({
+      url: `file:${DB_PATH}`,
+    });
   }
-  return global.__unitrackerDb;
+
+  await client.executeMultiple(SCHEMA_SQL);
+
+  const migrations = [
+    "ALTER TABLE users ADD COLUMN retake_rule TEXT NOT NULL DEFAULT 'best_grade'",
+    "ALTER TABLE users ADD COLUMN supple_grade_cap REAL",
+    "ALTER TABLE users ADD COLUMN university_name TEXT",
+    "ALTER TABLE users ADD COLUMN target_cgpa REAL",
+    "ALTER TABLE users ADD COLUMN target_total_credits REAL",
+    "ALTER TABLE courses ADD COLUMN manual_grade_letter TEXT",
+    "ALTER TABLE courses ADD COLUMN manual_grade_point REAL",
+    "ALTER TABLE transcript_snapshots ADD COLUMN draft_disclaimer_text TEXT",
+    "ALTER TABLE transcript_snapshots ADD COLUMN parser_warnings_json TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE transcript_snapshots ADD COLUMN previous_snapshot_id TEXT",
+    "ALTER TABLE course_records ADD COLUMN logical_course_key TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE course_records ADD COLUMN attempt_tag TEXT NOT NULL DEFAULT 'regular'",
+    "ALTER TABLE course_records ADD COLUMN taken_with_batch TEXT",
+    "ALTER TABLE course_records ADD COLUMN gp_x_ch REAL",
+    "ALTER TABLE course_records ADD COLUMN is_included_in_cgpa INTEGER NOT NULL DEFAULT 1",
+  ];
+  for (const sql of migrations) {
+    try {
+      await client.execute(sql);
+    } catch {
+      // Column already exists
+    }
+  }
+
+  return wrapClient(client);
+}
+
+export async function getDb(): Promise<DbAdapter> {
+  if (!global.__unitrackerLibsql) {
+    global.__unitrackerLibsql = initDb().catch((err) => {
+      global.__unitrackerLibsql = undefined;
+      throw err;
+    });
+  }
+  return global.__unitrackerLibsql;
 }
 
 export function newId(): string {

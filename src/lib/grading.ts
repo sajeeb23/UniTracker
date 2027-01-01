@@ -207,8 +207,15 @@ export function computeCourseMarksSummary(
     }
   }
 
-  let earnedCa = 0;
-  let gradedCaWeight = 0;
+  // Attendance calculation (10 marks out of internal 60)
+  const attended = attendanceRows.filter((r) => r.status === "attended").length;
+  const missed = attendanceRows.filter((r) => r.status === "missed").length;
+  const held = attended + missed;
+  const attendancePct = held > 0 ? Math.round((attended / held) * 1000) / 10 : 100;
+  const attendanceMarks = held > 0 ? Math.round(((attended / held) * 10) * 100) / 100 : 0;
+
+  let earnedCa = attendanceMarks;
+  let gradedCaWeight = held > 0 ? 10 : 0;
   let pendingCaWeight = 0;
 
   for (const a of caAssessments) {
@@ -264,11 +271,6 @@ export function computeCourseMarksSummary(
     }
   }
 
-  // Attendance calculation
-  const attended = attendanceRows.filter((r) => r.status === "attended").length;
-  const missed = attendanceRows.filter((r) => r.status === "missed").length;
-  const held = attended + missed;
-  const attendancePct = held > 0 ? Math.round((attended / held) * 1000) / 10 : 100;
   const maxAbsences = Math.max(0, Number(course.max_absences || 0));
   const safeSkipsLeft = maxAbsences - missed;
 

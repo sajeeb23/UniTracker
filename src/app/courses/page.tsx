@@ -5,7 +5,6 @@ import Link from "next/link";
 import { AlertTriangle, Archive, ExternalLink, Plus, RotateCcw } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { CourseDetailDrawer } from "@/components/CourseDetailDrawer";
-import { CourseManagerDrawer } from "@/components/CourseManagerDrawer";
 import { gpa, type Results } from "@/components/ResultsAnalysis";
 import type { CourseTrackerItem, Semester, UserSettings } from "@/lib/types";
 
@@ -80,7 +79,6 @@ export default function CurrentSemesterPage() {
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [filterSem, setFilterSem] = useState<string>("");
   const [selected, setSelected] = useState<CourseTrackerItem | null>(null);
-  const [showManager, setShowManager] = useState(false);
 
   const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(null);
   const [results, setResults] = useState<Results | null>(null);
@@ -90,6 +88,13 @@ export default function CurrentSemesterPage() {
   // Manage Semester state
   const [semName, setSemName] = useState("");
   const [semTarget, setSemTarget] = useState("");
+  const [newCourse, setNewCourse] = useState({
+    semester_id: "",
+    code: "",
+    title: "",
+    credit_hours: "3",
+    type: "theory",
+  });
   const [gradesByCourse, setGradesByCourse] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -105,12 +110,19 @@ export default function CurrentSemesterPage() {
     ]);
 
     const activeCourses: CourseTrackerItem[] = trackerData.courses || [];
+    const activeSemesters: Semester[] = trackerData.semesters || [];
     setCourses(activeCourses);
-    setSemesters(trackerData.semesters || []);
+    setSemesters(activeSemesters);
     setSettings(trackerData.settings);
     setAnalytics(analyticsData);
     setResults(resultsData);
     setArchived(archiveData);
+
+    setNewCourse((prev) =>
+      prev.semester_id || !activeSemesters[0]?.id
+        ? prev
+        : { ...prev, semester_id: activeSemesters[0].id }
+    );
 
     setGradesByCourse((prev) => {
       const next = { ...prev };
@@ -156,6 +168,38 @@ export default function CurrentSemesterPage() {
     setSemName("");
     setSemTarget("");
     setMessage("New semester added.");
+    await load();
+  };
+
+  const addCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const semesterId = newCourse.semester_id || semesters[0]?.id;
+    if (!semesterId) {
+      setError("Create a semester first before adding a course.");
+      return;
+    }
+    setError(null);
+    setMessage(null);
+    const res = await fetch("/api/courses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        semester_id: semesterId,
+        code: newCourse.code.trim(),
+        title: newCourse.title.trim(),
+        credit_hours: Number(newCourse.credit_hours),
+        type: newCourse.type,
+        ca_weight: settings?.default_ca_weight ?? 60,
+        final_weight: settings?.default_final_weight ?? 40,
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      setError(json.error || "Could not add course.");
+      return;
+    }
+    setNewCourse((prev) => ({ ...prev, code: "", title: "" }));
+    setMessage(`Added ${json.code} · ${json.title}.`);
     await load();
   };
 
@@ -265,11 +309,6 @@ export default function CurrentSemesterPage() {
     <AppShell
       title="Current Semester Analytics"
       subtitle="Current semester courses, assessments, progress, analytics, recovery, and semester management"
-      rightAction={
-        <button onClick={() => setShowManager(true)} className="btn-primary py-1.5 text-xs">
-          <Plus className="h-3.5 w-3.5" /> Add Course
-        </button>
-      }
     >
       <div className="space-y-5">
         {/* View Switcher */}
@@ -329,8 +368,8 @@ export default function CurrentSemesterPage() {
             {courses.length === 0 ? (
               <div className="card p-10 text-center">
                 <p className="text-sm font-medium text-slate-700">No courses tracked yet.</p>
-                <button onClick={() => setShowManager(true)} className="btn-primary mt-4 text-xs">
-                  <Plus className="h-3.5 w-3.5" /> Create Course
+                <button onClick={() => setTab("manage")} className="btn-primary mt-4 text-xs">
+                  <Plus className="h-3.5 w-3.5" /> Add Semester &amp; Course
                 </button>
               </div>
             ) : (
@@ -718,7 +757,7 @@ export default function CurrentSemesterPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">Start a New Semester</h2>
-                  <p className="text-xs text-slate-500">Create an active semester, then add courses to it.</p>
+                  <p className="text-xs text-slate-500">Create an active semester, then add courses to it below.</p>
                 </div>
                 <form onSubmit={addSemester} className="flex flex-wrap items-center gap-2">
                   <input
@@ -743,9 +782,71 @@ export default function CurrentSemesterPage() {
               </div>
             </section>
 
+            <section className="card p-5">
+              <h2 className="mb-3 text-sm font-semibold text-slate-900">Add New Course</h2>
+              <form onSubmit={addCourse} className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+                <select
+                  aria-label="Semester"
+                  className="input text-xs"
+                  value={newCourse.semester_id || semesters[0]?.id || ""}
+                  onChange={(e) => setNewCourse({ ...newCourse, semester_id: e.target.value })}
+                >
+                  {semesters.length === 0 && <option value="">No active semester</option>}
+                  {semesters.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className="input text-xs"
+                  placeholder="Code, e.g. CSE 321"
+                  required
+                  value={newCourse.code}
+                  onChange={(e) => setNewCourse({ ...newCourse, code: e.target.value })}
+                />
+                <input
+                  className="input text-xs sm:col-span-2"
+                  placeholder="Course title"
+                  required
+                  value={newCourse.title}
+                  onChange={(e) => setNewCourse({ ...newCourse, title: e.target.value })}
+                />
+                <input
+                  className="input text-xs"
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  max="12"
+                  placeholder="Credits"
+                  required
+                  value={newCourse.credit_hours}
+                  onChange={(e) => setNewCourse({ ...newCourse, credit_hours: e.target.value })}
+                />
+                <select
+                  aria-label="Course type"
+                  className="input text-xs"
+                  value={newCourse.type}
+                  onChange={(e) => setNewCourse({ ...newCourse, type: e.target.value })}
+                >
+                  <option value="theory">Theory</option>
+                  <option value="lab">Lab</option>
+                  <option value="project">Project</option>
+                  <option value="thesis">Thesis</option>
+                  <option value="supple">Supple (Recovery)</option>
+                  <option value="retake">Retake (Recovery)</option>
+                </select>
+                <div className="col-span-2 flex justify-end sm:col-span-6">
+                  <button type="submit" disabled={semesters.length === 0} className="btn-primary py-1.5 text-xs disabled:opacity-50">
+                    <Plus className="h-3.5 w-3.5" /> Add Course
+                  </button>
+                </div>
+              </form>
+            </section>
+
             {semesters.length === 0 ? (
               <div className="card p-8 text-center text-sm text-slate-500">
-                No active semesters yet. Create one above or click <strong>Add Course</strong>.
+                No active semesters yet. Create one above to start adding courses.
               </div>
             ) : (
               semesters.map((sem) => {
@@ -888,20 +989,12 @@ export default function CurrentSemesterPage() {
       </div>
 
       {settings && (
-        <>
-          <CourseDetailDrawer
-            course={selected}
-            settings={settings}
-            onClose={() => setSelected(null)}
-            onChanged={load}
-          />
-          <CourseManagerDrawer
-            open={showManager}
-            onClose={() => setShowManager(false)}
-            settings={settings}
-            onChanged={load}
-          />
-        </>
+        <CourseDetailDrawer
+          course={selected}
+          settings={settings}
+          onClose={() => setSelected(null)}
+          onChanged={load}
+        />
       )}
     </AppShell>
   );

@@ -13,13 +13,17 @@ import type {
   Semester,
 } from "@/lib/types";
 
-export async function GET() {
-  const userId = getCurrentUserId();
-  const db = getDb();
-  const settings = getUserSettings(userId);
+export async function GET(req: Request) {
+  const userId = await getCurrentUserId();
+  const db = await getDb();
+  const settings = await getUserSettings(userId);
   const { date: todayDate, weekday: todayWeekday } = getTodayInTimezone(settings.timezone);
+  const reqDate = new URL(req.url).searchParams.get("date");
+  const isValidDate = reqDate && /^\d{4}-\d{2}-\d{2}$/.test(reqDate);
+  const selectedDate = isValidDate ? reqDate : todayDate;
+  const selectedWeekday = isValidDate ? new Date(`${reqDate}T00:00:00Z`).getUTCDay() : todayWeekday;
 
-  const semesters = db
+  const semesters = await db
     .prepare(
       `SELECT * FROM semesters WHERE user_id = ? AND is_archived = 0
        ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, created_at DESC`
@@ -28,7 +32,7 @@ export async function GET() {
 
   const activeSemester = semesters.find((s) => s.status === "active") ?? semesters[0] ?? null;
 
-  const rawCourses = db
+  const rawCourses = await db
     .prepare("SELECT * FROM courses WHERE user_id = ? AND is_archived = 0 ORDER BY code ASC")
     .all(userId) as Record<string, unknown>[];
 
@@ -39,7 +43,7 @@ export async function GET() {
     is_archived: Boolean(r.is_archived),
   }));
 
-  const rawAssessments = db
+  const rawAssessments = await db
     .prepare(
       `SELECT a.*, c.code AS course_code FROM assessments a
        JOIN courses c ON c.id = a.course_id
@@ -52,7 +56,7 @@ export async function GET() {
     is_final: Boolean(r.is_final),
   }));
 
-  const attendanceRows = db
+  const attendanceRows = await db
     .prepare("SELECT course_id, slot_id, class_date, status FROM attendance_logs WHERE user_id = ?")
     .all(userId) as Array<{
     course_id: string;
@@ -71,7 +75,7 @@ export async function GET() {
     attByCourse.set(row.course_id, arr);
     if (row.status === "attended") totalAttended += 1;
     if (row.status === "missed") totalMissed += 1;
-    if (row.class_date === todayDate) {
+    if (row.class_date === selectedDate) {
       todayAttBySlot.set(row.slot_id, row.status);
     }
   }
@@ -101,7 +105,7 @@ export async function GET() {
     return raw?.semester_id === activeSemester.id;
   });
 
-  const allSlotsRaw = db
+  const allSlotsRaw = await db
     .prepare(
       `SELECT rs.*, c.code AS course_code, c.title AS course_title, c.type AS course_type
        FROM routine_slots rs
@@ -118,7 +122,7 @@ export async function GET() {
     safe_skips_left: summaryByCourse.get(s.course_id)?.safe_skips_left ?? 0,
   }));
 
-  const todaySlots = allSlots.filter((s) => Number(s.day_of_week) === todayWeekday);
+  const todaySlots = allSlots.filter((s) => Number(s.day_of_week) === selectedWeekday);
   const nextClass = findNextClass(allSlots, todayDate, todayWeekday, settings.timezone);
 
   const nowIso = new Date().toISOString();
@@ -135,7 +139,7 @@ export async function GET() {
     })
     .slice(0, 5);
 
-  const pendingNotices = db
+  const pendingNotices = await db
     .prepare(
       `SELECT mn.*, c.code AS course_code FROM manual_notices mn
        LEFT JOIN courses c ON c.id = mn.course_id
@@ -162,8 +166,8 @@ export async function GET() {
         ) / 10
       : null;
 
-  syncCgpa(userId);
-  const snap = db
+  await syncCgpa(userId);
+  const snap = await db
     .prepare("SELECT * FROM transcript_snapshots WHERE user_id = ? AND is_active = 1")
     .get(userId) as Record<string, unknown> | undefined;
   const isManualOverride = Boolean(snap?.is_manual_override);
@@ -201,7 +205,7 @@ export async function GET() {
 
   const unreadAlerts =
     ((
-      db
+      await db
         .prepare(
           "SELECT COUNT(*) AS c FROM notification_logs WHERE user_id = ? AND state IN ('scheduled','snoozed')"
         )
@@ -210,8 +214,8 @@ export async function GET() {
 
   const response: DashboardResponse = {
     needs_onboarding: courses.length === 0,
-    today_date: todayDate,
-    today_weekday: todayWeekday,
+    today_date: selectedDate,
+    today_weekday: selectedWeekday,
     timezone: settings.timezone,
     settings,
     active_semester: activeSemester ? { ...activeSemester, is_archived: Boolean(activeSemester.is_archived) } : null,

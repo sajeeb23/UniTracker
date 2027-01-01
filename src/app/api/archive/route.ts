@@ -6,14 +6,14 @@ import { activeSnapshotId, FAILED, getResults, gradeOptions, syncCgpa } from "@/
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const userId = getCurrentUserId();
-  const db = getDb();
+  const userId = await getCurrentUserId();
+  const db = await getDb();
 
-  const semesters = db
+  const semesters = await db
     .prepare("SELECT * FROM semesters WHERE user_id = ? AND is_archived = 1 ORDER BY updated_at DESC")
     .all(userId) as Record<string, unknown>[];
 
-  const courses = db
+  const courses = await db
     .prepare(
       `SELECT c.*, s.name AS semester_name
        FROM courses c
@@ -34,8 +34,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const userId = getCurrentUserId();
-  const db = getDb();
+  const userId = await getCurrentUserId();
+  const db = await getDb();
   const body = (await req.json()) as {
     semester_id?: string;
     items?: Array<{ course_id: string; letter_grade: string }>;
@@ -46,12 +46,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Select at least one course or semester to archive" }, { status: 400 });
   }
 
-  const grades = gradeOptions(getUserSettings(userId).grade_scale);
-  const snapshotId = activeSnapshotId(userId);
+  const grades = gradeOptions((await getUserSettings(userId)).grade_scale);
+  const snapshotId = await activeSnapshotId(userId);
   let archivedCount = 0;
 
   for (const item of items) {
-    const course = db
+    const course = await db
       .prepare(
         `SELECT c.id, c.code, c.title, c.credit_hours, c.type, s.name AS semester_name
          FROM courses c
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
     const code = course.code.trim().toUpperCase().slice(0, 32);
     const attempt = course.type === "supple" || course.type === "retake" ? course.type : "regular";
 
-    const existingRecord = db
+    const existingRecord = await db
       .prepare(
         `SELECT id FROM course_records
          WHERE user_id = ? AND snapshot_id = ? AND semester_label = ? AND course_code = ?`
@@ -85,14 +85,14 @@ export async function POST(req: Request) {
       .get(userId, snapshotId, course.semester_name, code) as { id: string } | undefined;
 
     if (existingRecord) {
-      db.prepare(
+      await db.prepare(
         `UPDATE course_records
          SET course_title = ?, credit_hours = ?, letter_grade = ?, grade_point = ?, gp_x_ch = ?,
              attempt_tag = ?, is_included_in_cgpa = 1, is_duplicate_suppressed = 0, is_manual_override = 1
          WHERE id = ? AND user_id = ?`
       ).run(course.title, course.credit_hours, grade.letter, gp, gpXCh, attempt, existingRecord.id, userId);
     } else {
-      db.prepare(
+      await db.prepare(
         `INSERT INTO course_records (
            id, user_id, snapshot_id, logical_course_key, semester_label, course_code,
            course_title, credit_hours, letter_grade, grade_point, gp_x_ch, attempt_tag,
@@ -114,7 +114,7 @@ export async function POST(req: Request) {
       );
     }
 
-    db.prepare(
+    await db.prepare(
       `UPDATE courses
        SET is_archived = 1, updated_at = datetime('now')
        WHERE id = ? AND user_id = ?`
@@ -124,15 +124,15 @@ export async function POST(req: Request) {
   }
 
   if (body.semester_id) {
-    db.prepare(
+    await db.prepare(
       `UPDATE semesters
        SET is_archived = 1, status = 'completed', updated_at = datetime('now')
        WHERE id = ? AND user_id = ?`
     ).run(body.semester_id, userId);
   }
 
-  syncCgpa(userId);
-  const results = getResults(userId);
+  await syncCgpa(userId);
+  const results = await getResults(userId);
 
   return NextResponse.json({
     archived_count: archivedCount,
@@ -143,8 +143,8 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const userId = getCurrentUserId();
-  const db = getDb();
+  const userId = await getCurrentUserId();
+  const db = await getDb();
   const body = (await req.json()) as { type?: "course" | "semester"; id?: string };
 
   if (!body.id || !body.type) {
@@ -152,14 +152,14 @@ export async function PATCH(req: Request) {
   }
 
   if (body.type === "semester") {
-    db.prepare(
+    await db.prepare(
       `UPDATE semesters SET is_archived = 0, status = 'active', updated_at = datetime('now') WHERE id = ? AND user_id = ?`
     ).run(body.id, userId);
-    db.prepare(
+    await db.prepare(
       `UPDATE courses SET is_archived = 0, updated_at = datetime('now') WHERE semester_id = ? AND user_id = ?`
     ).run(body.id, userId);
   } else {
-    db.prepare(
+    await db.prepare(
       `UPDATE courses SET is_archived = 0, updated_at = datetime('now') WHERE id = ? AND user_id = ?`
     ).run(body.id, userId);
   }

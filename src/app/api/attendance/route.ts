@@ -3,8 +3,8 @@ import { getCurrentUserId } from "@/lib/context";
 import { getDb, newId } from "@/lib/db";
 
 export async function POST(req: Request) {
-  const userId = getCurrentUserId();
-  const db = getDb();
+  const userId = await getCurrentUserId();
+  const db = await getDb();
   const body = (await req.json()) as {
     slot_id?: string;
     class_date?: string;
@@ -14,13 +14,13 @@ export async function POST(req: Request) {
   if (!body.slot_id || !body.class_date || !["attended", "missed", "pending"].includes(body.status || "")) {
     return NextResponse.json({ error: "slot_id, class_date, and status (attended|missed|pending) are required" }, { status: 400 });
   }
-  const slot = db
+  const slot = await db
     .prepare("SELECT id, course_id FROM routine_slots WHERE id = ? AND user_id = ?")
     .get(body.slot_id, userId) as { id: string; course_id: string } | undefined;
   if (!slot) return NextResponse.json({ error: "Routine slot not found" }, { status: 404 });
 
   const id = newId();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO attendance_logs (id, user_id, course_id, slot_id, class_date, status, reason, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
      ON CONFLICT(user_id, slot_id, class_date)

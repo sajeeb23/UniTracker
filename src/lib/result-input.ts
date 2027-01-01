@@ -2,11 +2,12 @@ import { getUserSettings } from "@/lib/context";
 import { ATTEMPTS, FAILED, gradeOptions } from "@/lib/results";
 
 /** Validates a course row sent by the results page. Returns an error message or the clean values. */
-export function parseCourse(userId: string, body: Record<string, unknown>) {
+export async function parseCourse(userId: string, body: Record<string, unknown>) {
   const code = String(body.course_code ?? "").trim().toUpperCase().slice(0, 32);
   const title = String(body.course_title ?? "").trim().slice(0, 200);
   const credits = Number(body.credit_hours);
-  const grade = gradeOptions(getUserSettings(userId).grade_scale).find((g) => g.letter === body.letter_grade);
+  const settings = await getUserSettings(userId);
+  const grade = gradeOptions(settings.grade_scale).find((g) => g.letter === body.letter_grade);
   const attempt = ATTEMPTS.find((a) => a === body.attempt_tag) ?? "regular";
 
   if (!code) return { error: "Course code is required" };

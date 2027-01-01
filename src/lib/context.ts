@@ -1,25 +1,21 @@
 import { getDb } from "@/lib/db";
 import type { CategoryRule, GradeScaleEntry, ReminderRuleConfig, UserSettings } from "@/lib/types";
 
-/**
- * Auth-ready workspace resolver.
- * Login system is intentionally removed while building — every table is still strictly
- * scoped by `user_id`. When you add auth later, replace this single function to return
- * the authenticated session's user ID.
- */
 export const LOCAL_WORKSPACE_USER_ID = "local-workspace";
 
-export function getCurrentUserId(): string {
-  const db = getDb();
-  const existing = db
+export async function getCurrentUserId(): Promise<string> {
+  const db = await getDb();
+  const existing = (await db
     .prepare("SELECT id FROM users WHERE id = ?")
-    .get(LOCAL_WORKSPACE_USER_ID) as { id: string } | undefined;
+    .get(LOCAL_WORKSPACE_USER_ID)) as { id: string } | undefined;
 
   if (!existing) {
-    db.prepare(
-      `INSERT INTO users (id, timezone, default_ca_weight, default_final_weight, grade_scale_json, default_categories_json, post_mortem_tags_json, reminder_rules_json, snooze_cap, is_configured)
-       VALUES (?, 'Asia/Dhaka', 60, 40, '[]', '[]', '[]', '[]', 2, 0)`
-    ).run(LOCAL_WORKSPACE_USER_ID);
+    await db
+      .prepare(
+        `INSERT INTO users (id, timezone, default_ca_weight, default_final_weight, grade_scale_json, default_categories_json, post_mortem_tags_json, reminder_rules_json, snooze_cap, is_configured)
+         VALUES (?, 'Asia/Dhaka', 60, 40, '[]', '[]', '[]', '[]', 2, 0)`
+      )
+      .run(LOCAL_WORKSPACE_USER_ID);
   }
   return LOCAL_WORKSPACE_USER_ID;
 }
@@ -33,9 +29,9 @@ function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
-export function getUserSettings(userId: string): UserSettings {
-  const db = getDb();
-  const row = db.prepare("SELECT * FROM users WHERE id = ?").get(userId) as Record<string, unknown>;
+export async function getUserSettings(userId: string): Promise<UserSettings> {
+  const db = await getDb();
+  const row = (await db.prepare("SELECT * FROM users WHERE id = ?").get(userId)) as Record<string, unknown>;
   return {
     id: String(row.id),
     email: (row.email as string) || null,

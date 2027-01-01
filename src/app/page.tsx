@@ -41,6 +41,7 @@ export default function DashboardPage() {
   const [showManager, setShowManager] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<CourseMarksSummary | null>(null);
   const [showRecovery, setShowRecovery] = useState(false);
+  const [selectedDate, setSelectedDate] = useState("");
 
   const [noticeText, setNoticeText] = useState("");
   const [noticeSource, setNoticeSource] = useState("whatsapp");
@@ -48,12 +49,13 @@ export default function DashboardPage() {
 
   const load = useCallback(async () => {
     try {
-      const resp = await fetch("/api/dashboard", { cache: "no-store" });
+      const q = selectedDate ? `?date=${selectedDate}` : "";
+      const resp = await fetch(`/api/dashboard${q}`, { cache: "no-store" });
       if (resp.ok) setData((await resp.json()) as DashboardResponse);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedDate]);
 
   useEffect(() => {
     load();
@@ -288,12 +290,30 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <CalendarClock className="h-4 w-4 text-blue-600" />
                 <h2 className="text-sm font-semibold text-slate-900">
-                  Today&apos;s Classes ({data.today_slots.length})
+                  {selectedDate ? `Classes on ${data.today_date}` : "Today's Classes"} ({data.today_slots.length})
                 </h2>
               </div>
-              <Link href="/routine" className="text-xs font-medium text-blue-600 hover:underline">
-                Full weekly routine →
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="date"
+                  aria-label="Select class date"
+                  className="input w-auto py-1 text-xs"
+                  value={selectedDate || data.today_date}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                />
+                {selectedDate && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate("")}
+                    className="btn-secondary py-1 text-xs"
+                  >
+                    Today
+                  </button>
+                )}
+                <Link href="/routine" className="text-xs font-medium text-blue-600 hover:underline">
+                  Full weekly routine →
+                </Link>
+              </div>
             </div>
 
             {data.today_slots.length === 0 ? (
@@ -360,6 +380,16 @@ export default function DashboardPage() {
                         }`}
                       >
                         Missed
+                      </button>
+                      <button
+                        onClick={() => markAttendance(slot.id, "pending")}
+                        className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                          slot.today_attendance === "pending"
+                            ? "bg-slate-700 text-white"
+                            : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400"
+                        }`}
+                      >
+                        Cancelled
                       </button>
                     </div>
                   </div>

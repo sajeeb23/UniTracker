@@ -13,18 +13,18 @@ function mapCourse(r: Record<string, unknown>) {
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const userId = getCurrentUserId();
-  const db = getDb();
-  const row = db.prepare("SELECT * FROM courses WHERE id = ? AND user_id = ?").get(id, userId) as Record<string, unknown> | undefined;
+  const userId = await getCurrentUserId();
+  const db = await getDb();
+  const row = await db.prepare("SELECT * FROM courses WHERE id = ? AND user_id = ?").get(id, userId) as Record<string, unknown> | undefined;
   if (!row) return NextResponse.json({ error: "Course not found" }, { status: 404 });
   return NextResponse.json(mapCourse(row));
 }
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const userId = getCurrentUserId();
-  const db = getDb();
-  const existing = db.prepare("SELECT id FROM courses WHERE id = ? AND user_id = ?").get(id, userId);
+  const userId = await getCurrentUserId();
+  const db = await getDb();
+  const existing = await db.prepare("SELECT id FROM courses WHERE id = ? AND user_id = ?").get(id, userId);
   if (!existing) return NextResponse.json({ error: "Course not found" }, { status: 404 });
 
   const body = (await req.json()) as Record<string, unknown>;
@@ -69,18 +69,18 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (updates.length > 0) {
     updates.push("updated_at = datetime('now')");
     values.push(id, userId);
-    db.prepare(`UPDATE courses SET ${updates.join(", ")} WHERE id = ? AND user_id = ?`).run(...values);
+    await db.prepare(`UPDATE courses SET ${updates.join(", ")} WHERE id = ? AND user_id = ?`).run(...values);
   }
 
-  const row = db.prepare("SELECT * FROM courses WHERE id = ? AND user_id = ?").get(id, userId) as Record<string, unknown>;
+  const row = await db.prepare("SELECT * FROM courses WHERE id = ? AND user_id = ?").get(id, userId) as Record<string, unknown>;
   return NextResponse.json(mapCourse(row));
 }
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const userId = getCurrentUserId();
-  const db = getDb();
-  const res = db.prepare("DELETE FROM courses WHERE id = ? AND user_id = ?").run(id, userId);
+  const userId = await getCurrentUserId();
+  const db = await getDb();
+  const res = await db.prepare("DELETE FROM courses WHERE id = ? AND user_id = ?").run(id, userId);
   if (!res.changes) return NextResponse.json({ error: "Course not found" }, { status: 404 });
   return NextResponse.json({ deleted: true });
 }

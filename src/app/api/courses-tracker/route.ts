@@ -9,21 +9,21 @@ import {
 import type { Assessment, AttendanceStatus, Course, CourseTrackerItem, Semester } from "@/lib/types";
 
 export async function GET(req: Request) {
-  const userId = getCurrentUserId();
+  const userId = await getCurrentUserId();
   const semesterId = new URL(req.url).searchParams.get("semester_id");
-  const settings = getUserSettings(userId);
-  const db = getDb();
+  const settings = await getUserSettings(userId);
+  const db = await getDb();
 
-  const semesters = db
+  const semesters = await db
     .prepare("SELECT * FROM semesters WHERE user_id = ? AND is_archived = 0 ORDER BY created_at DESC")
     .all(userId) as unknown as Semester[];
   const semMap = new Map(semesters.map((s) => [s.id, s.name]));
 
   const rawCourses = semesterId
-    ? (db
+    ? (await db
         .prepare("SELECT * FROM courses WHERE user_id = ? AND semester_id = ? AND is_archived = 0 ORDER BY code ASC")
         .all(userId, semesterId) as Record<string, unknown>[])
-    : (db
+    : (await db
         .prepare("SELECT * FROM courses WHERE user_id = ? AND is_archived = 0 ORDER BY code ASC")
         .all(userId) as Record<string, unknown>[]);
 
@@ -34,7 +34,7 @@ export async function GET(req: Request) {
     is_archived: Boolean(r.is_archived),
   }));
 
-  const rawAssessments = db
+  const rawAssessments = await db
     .prepare("SELECT * FROM assessments WHERE user_id = ?")
     .all(userId) as Record<string, unknown>[];
   const assessments: Assessment[] = rawAssessments.map((r) => ({
@@ -42,11 +42,11 @@ export async function GET(req: Request) {
     is_final: Boolean(r.is_final),
   }));
 
-  const attRows = db
+  const attRows = await db
     .prepare("SELECT course_id, status FROM attendance_logs WHERE user_id = ?")
     .all(userId) as Array<{ course_id: string; status: AttendanceStatus }>;
 
-  const slotCounts = db
+  const slotCounts = await db
     .prepare("SELECT course_id, COUNT(*) AS c FROM routine_slots WHERE user_id = ? AND is_active = 1 GROUP BY course_id")
     .all(userId) as Array<{ course_id: string; c: number }>;
   const slotMap = new Map(slotCounts.map((s) => [s.course_id, Number(s.c)]));

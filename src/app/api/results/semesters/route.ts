@@ -8,23 +8,23 @@ async function readName(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const userId = getCurrentUserId();
+  const userId = await getCurrentUserId();
   const name = await readName(req);
   if (!name) return NextResponse.json({ error: "Semester name is required" }, { status: 400 });
-  getDb().prepare("INSERT OR IGNORE INTO result_semesters (user_id, name) VALUES (?, ?)").run(userId, name);
-  return NextResponse.json(getResults(userId), { status: 201 });
+  await (await getDb()).prepare("INSERT OR IGNORE INTO result_semesters (user_id, name) VALUES (?, ?)").run(userId, name);
+  return NextResponse.json(await getResults(userId), { status: 201 });
 }
 
 export async function DELETE(req: Request) {
-  const userId = getCurrentUserId();
+  const userId = await getCurrentUserId();
   const name = await readName(req);
-  const db = getDb();
-  db.prepare("DELETE FROM result_semesters WHERE user_id = ? AND name = ?").run(userId, name);
-  db.prepare("DELETE FROM course_records WHERE user_id = ? AND snapshot_id = ? AND semester_label = ?").run(
+  const db = await getDb();
+  await db.prepare("DELETE FROM result_semesters WHERE user_id = ? AND name = ?").run(userId, name);
+  await db.prepare("DELETE FROM course_records WHERE user_id = ? AND snapshot_id = ? AND semester_label = ?").run(
     userId,
-    activeSnapshotId(userId),
+    await activeSnapshotId(userId),
     name
   );
-  syncCgpa(userId);
-  return NextResponse.json(getResults(userId));
+  await syncCgpa(userId);
+  return NextResponse.json(await getResults(userId));
 }

@@ -4,13 +4,13 @@ import { getDb } from "@/lib/db";
 import { syncCgpa } from "@/lib/results";
 
 export async function GET() {
-  const userId = getCurrentUserId();
-  return NextResponse.json(getUserSettings(userId));
+  const userId = await getCurrentUserId();
+  return NextResponse.json(await getUserSettings(userId));
 }
 
 export async function PATCH(req: Request) {
-  const userId = getCurrentUserId();
-  const db = getDb();
+  const userId = await getCurrentUserId();
+  const db = await getDb();
   const body = (await req.json()) as Record<string, unknown>;
 
   const updates: string[] = [];
@@ -88,9 +88,9 @@ export async function PATCH(req: Request) {
   if (updates.length > 0) {
     updates.push("updated_at = datetime('now')");
     values.push(userId);
-    db.prepare(`UPDATE users SET ${updates.join(", ")} WHERE id = ?`).run(...values);
+    await db.prepare(`UPDATE users SET ${updates.join(", ")} WHERE id = ?`).run(...values);
   }
 
-  syncCgpa(userId); // retake or supple rules may have changed
-  return NextResponse.json(getUserSettings(userId));
+  await syncCgpa(userId); // retake or supple rules may have changed
+  return NextResponse.json(await getUserSettings(userId));
 }
